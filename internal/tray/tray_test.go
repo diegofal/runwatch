@@ -26,7 +26,7 @@ func texts(rows []Row) string {
 
 func TestMenuOnAQuietDay(t *testing.T) {
 	rows := Menu(domain.Snapshot{At: t0, Summary: domain.Summary{Total: 9}}, UI{})
-	want := "0 of 9 runners busy\nNothing waiting\n---\nOpen dashboard\nStart at login\nOpen log\nQuit Runwatch"
+	want := "0 of 9 runners busy\nNothing waiting\n---\nOpen dashboard\nOpen log\nStart at login\nQuit"
 	if got := texts(rows); got != want {
 		t.Errorf("menu =\n%s\nwant\n%s", got, want)
 	}
@@ -77,7 +77,7 @@ func TestMenuOnABusyDay(t *testing.T) {
 		{"app-1 · core · 1m", ActOpen, "#job=example/app:11"},
 		{"Open dashboard", ActOpen, ""},
 		{"Open log", ActOpenLog, ""},
-		{"Quit Runwatch", ActQuit, ""},
+		{"Quit", ActQuit, ""},
 	}
 	for _, c := range checks {
 		if r := byText[c.text]; r.Kind != Item || r.Action != c.action || r.Arg != c.arg {
