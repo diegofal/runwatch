@@ -106,10 +106,11 @@ func Menu(s domain.Snapshot, ui UI) []Row {
 	}
 	return append(rows,
 		Row{Kind: Separator},
+		// the block every tray app on this PC ends with, in this order
 		Row{Kind: Item, Text: "Open dashboard", Action: ActOpen},
-		Row{Kind: Check, Text: auto, Action: ActAutostart, Checked: ui.Autostart},
 		Row{Kind: Item, Text: "Open log", Action: ActOpenLog},
-		Row{Kind: Item, Text: "Quit Runwatch", Action: ActQuit},
+		Row{Kind: Check, Text: auto, Action: ActAutostart, Checked: ui.Autostart},
+		Row{Kind: Item, Text: "Quit", Action: ActQuit},
 	)
 }
 
