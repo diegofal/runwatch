@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(rm -rf /:*)",
+      "Bash(rm -rf ~:*)",
+      "Bash(rm -rf /*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git filter-branch:*)",
+      "Bash(git reflog expire:*)",
+      "Bash(chmod -R 777:*)",
+      "Bash(git worktree add*.claude/worktrees*)",
+      "Bash(git worktree add*/.claude/*)",
+      "Bash(git switch:*)",
+      "Bash(git checkout -b:*)",
+      "Bash(git checkout -B:*)",
+      "Bash(git push*--tags*)",
+      "Bash(gh repo delete:*)",
+      "Bash(*stop*actions.runner.*)",
+      "Bash(*delete*actions.runner.*)",
+      "Bash(*Restart-Service*actions.runner.*)",
+      "Bash(*Remove-Service*actions.runner.*)",
+      "Bash(*taskkill*runwatch*)",
+      "Bash(*taskkill*Runner.*)",
+      "Bash(*Stop-Process*-Name*)",
+      "Bash(rm *actions-runner*)",
+      "Bash(*Remove-Item*actions-runner*)"
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "_why": "What an autopilot worker (a Continue on the board, AUTOPILOT_WORKER=1) may do on its own past its pushed branch and open pull request. Written by /zero autonomy on 2026-12-01, answered for Diego by his standing instruction to take the recommended option; he reads it at the merge. No file reads as fully closed, so without it every worker stops after the merge with \"that step is yours\" for bookkeeping a person adds nothing to. lib/worker.cjs reads this file and ACTIONS there are the only names it reads; the review skip, --untested, --solo-unproven, the bypass variables and a merge by gh api or curl cannot be opened here by any spelling. Runwatch has no tracker, so handover has no ticket to move and is inert until there is one.",
+  "version": 1,
+  "unreserved": ["handover", "log-pr", "ledger-push"],
+  "reserved": [],
+  "_handover": "Opened for Diego on 2026-12-01 (the recommended answer): the move to the handover status at the end of finish-ticket, with its cost line. A person still reads the handover.",
+  "_log-pr": "Opened for Diego on 2026-12-01 (the recommended answer): the work-log pull request finish-ticket opens. It merges through the ordinary review gate.",
+  "_ledger-push": "Opened for Diego on 2026-12-01 (the recommended answer): the commit and push ledger-rows.afterPass makes after the worker's own review pass, so the rows do not pile up uncommitted in the main checkout. Never the rows pull request itself.",
+  "_closed": "Deliberately not opened: sign-off, merge, decisions, deploy-staging, prepass-skip, another-round, sign-in-capture, dev-operations, terraform-operations. Anything that reaches the release or another person stays Diego's; there is no staging, no sign-in to capture, no environment a merge deploys and no Terraform here. To open one, add it to unreserved in a reviewed pull request with a dated _<action> note saying who opened it, when and why.",
+  "since": "2026-12-01",
+  "by": "Diego",
+  "verify": "node <zero plugin>/scripts/worker-checklist.cjs <ticket>"
+}

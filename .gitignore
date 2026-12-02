@@ -1,3 +1,18 @@
 bin/
 coverage.out
 *.local.*
+
+# Zero: only the shared files under .claude are tracked; the rest is one machine's.
+.claude/*
+!.claude/settings.json
+!.claude/zero.config.json
+!.claude/review-ledger.jsonl
+!.claude/rules/
+!.claude/scripts/
+!.claude/skills/
+# The procedures package's installed skills carry this machine's path (install.cjs writes them).
+.claude/skills/review-pr/
+.claude/skills/start-ticket/
+.claude/skills/finish-ticket/
+.claude/skills/explain/
+.agents/skills/
