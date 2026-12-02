@@ -134,9 +134,13 @@ and the test suites are not runbook-worthy.
 - Writing Go source through a shell heredoc mangles backslash escapes (`"\xef"`, `"\n"`). Write files with
   an editor tool, and let a test catch the rest.
 - Defender sometimes quarantines tiny stripped Go test binaries: build test helpers unstripped.
-- A coverage gate can fail on CI for a package that is measured on the machine: on 2026-11-12 CI
-  (`windows-latest`) measured `internal/adapters/sysusage` at 80 % against its 85 % gate, and `main` has
-  been red since. A tag pushed on a red commit makes no release.
+- A test that reads the real machine covers whatever branches that machine happens to take. From
+  2026-11-12 CI (`windows-latest`) measured `internal/adapters/sysusage` at 80 % against its 85 % gate
+  while the PC it was written on measured 87.5 %: there the process list does not fit the first buffer, so
+  the three statements that ask again ran (35 of 40; without them, 32 of 40 is CI's 80 %). `main` was red
+  until the listing was tested on made-up answers. Put the system call behind a parameter and test each
+  answer.
+- A tag pushed on a red commit makes no release: `release.yml` runs the whole CI first.
 - The browser end-to-end tests skip when the machine has no Chrome or Edge, unless
   `RUNWATCH_E2E_BROWSER=required` is set (CI sets it). A local `task ci` where they skipped has not run them.
 - This machine's `gh` holds more than one account. A `gh` or `git push` command that writes names its

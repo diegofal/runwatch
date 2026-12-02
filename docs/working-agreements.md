@@ -143,7 +143,9 @@ Three things worth knowing:
   `RUNWATCH_E2E_BROWSER=required`, so a missing browser fails instead of skipping. Locally the
   browser tests skip without Chrome or Edge: a run where they skipped has not passed them. The
   coverage gates are measured on the machine that runs them: on 2026-11-12 CI measured
-  `internal/adapters/sysusage` at 80 % against its 85 % gate.
+  `internal/adapters/sysusage` at 80 % against its 85 % gate while the same commit passed locally,
+  because its only test read the real process list. A green local gate is not CI's result: read the
+  `ci` run of the pull request before merging.
 
 If something genuinely cannot run locally, say which check that is and that it remains unproven. Do
 not report the gate as passed.

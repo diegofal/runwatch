@@ -78,14 +78,27 @@ func Read(context.Context) (domain.Reading, error) {
 // twice, and the list is read several times a second.
 var listSize atomic.Uint32
 
-// processes lists every process. The list has no fixed size, so the call is
-// repeated with the size Windows asks for until it fits.
-func processes() ([]domain.Proc, error) {
+// query is the system call that writes the process list into buf, or says
+// in needed how large a buffer it wants.
+type query func(buf []byte, needed *uint32) error
+
+func system(buf []byte, needed *uint32) error {
+	return windows.NtQuerySystemInformation(windows.SystemProcessInformation, unsafe.Pointer(&buf[0]), uint32(len(buf)), needed)
+}
+
+// processes lists every process.
+func processes() ([]domain.Proc, error) { return list(system) }
+
+// list asks for the process list. The list has no fixed size, so the call is
+// repeated with the size Windows asks for until it fits. The call is a
+// parameter because whether the first buffer fits depends on the PC, and the
+// tests must not.
+func list(ask query) ([]domain.Proc, error) {
 	size := max(listSize.Load(), 1<<20)
 	for range 8 {
 		buf := make([]byte, size)
 		var needed uint32
-		err := windows.NtQuerySystemInformation(windows.SystemProcessInformation, unsafe.Pointer(&buf[0]), size, &needed)
+		err := ask(buf, &needed)
 		if errors.Is(err, windows.STATUS_INFO_LENGTH_MISMATCH) {
 			size = max(needed, size) + 1<<18
 			listSize.Store(size)

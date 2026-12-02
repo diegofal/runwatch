@@ -45,6 +45,25 @@ only record until then.
 
 ## Unreleased
 
+### The process list is tested on made-up answers, and CI is green again
+
+**What.** `internal/adapters/sysusage` takes the system call that lists the processes as a
+parameter, and tests give it each answer Windows can: a list that fits, one that needs a larger
+buffer, one that keeps growing, a refused call. The record parser is tested on records laid out as
+Windows writes them.
+
+**Why.** The only test read the real process list, so the statements that ask again with a larger
+buffer ran on a PC with many processes and not on CI's machine: 87.5 % locally, 80 % on CI against
+the 85 % gate. `main` had been red since `fdcc442` and no release could be cut.
+
+**Decisions.** The gate stays at 85 %. No behaviour changed: the same call, the same sizes.
+Left uncovered, three statements: the failures of the processor-time and memory calls, and the
+listing's failure passed on by `Read`, none of which Windows can be made to give in a test.
+
+**Breaking.** None.
+
+**Links.** Branch `debt-cleanup`.
+
 ### Zero adopted
 
 **What.** Working agreements (`docs/working-agreements.md`), the records (this file, the work log,
