@@ -99,8 +99,9 @@ the code they cover. Commit subjects are one plain sentence saying what changed.
 
 One thing ships: a GitHub release. Pushing a tag `v<X.Y.Z>` runs `.github/workflows/release.yml`, which
 runs the whole CI on the tag and then attaches `runwatch-v<X.Y.Z>-windows.zip` (the program, `README.md`
-and `docs/`) to the release, with notes GitHub generates. It is fired by hand, and only through the
-**deploy-release** skill (`.claude/skills/deploy-release/`); **verify-release** says what a release
+and the pages and pictures under `docs/` that `README.md` links to; `internal/release_test.go` holds the
+workflow's list to those links) to the release, with notes GitHub generates. It is fired by hand, and only
+through the **deploy-release** skill (`.claude/skills/deploy-release/`); **verify-release** says what a release
 holds without releasing anything. Test data comes through **seed-test-data**.
 
 A release is proven two ways, and both were checked against v0.1.1 on 2026-12-01: the tag peels to the

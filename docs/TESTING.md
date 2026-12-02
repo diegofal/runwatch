@@ -35,6 +35,7 @@ machine running the tests. All names in the fake are made up (`example/app`, `ac
 | `internal/server` | Every endpoint, the status of each kind of error, the event stream, and the rules that keep other sites out |
 | `internal/tray` | The menu on a quiet and a busy day, the icon per level |
 | `internal` (arch test) | The import rules between packages |
+| `internal` (release test) | The files the release workflow puts in the zip are the pages and pictures `README.md` links to, no more and no fewer |
 
 Coverage gates (`scripts/covergate.go`): 90 % for `domain`, 85 % for every other gated package. Not gated:
 the wiring and `cmd` (run by the end-to-end tests), the fake itself, and the thin OS adapters (`winsvc`,

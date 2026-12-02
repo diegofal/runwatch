@@ -316,8 +316,10 @@ If a change makes any of these untrue, update it in the same pull request: a new
 environment variable or `config.json` key (`docs/CONFIGURATION.md`), a message the app shows
 (`docs/TROUBLESHOOTING.md`), a changed route, package or source of a fact (`docs/ARCHITECTURE.md`),
 what is tested and how (`docs/TESTING.md`), the CI or release flow, a setup step (`README.md`,
-`CLAUDE.md`), a decision or an open item (`PLAN.md`). The release zip ships `README.md` and `docs/`,
-so a stale page there is a stale page on someone's disk.
+`CLAUDE.md`), a decision or an open item (`PLAN.md`). The release zip ships `README.md` and the
+pages under `docs/` it links to, so a stale page there is a stale page on someone's disk. A new
+user page ships only once `README.md` links to it and the `zip` step of `release.yml` copies it;
+`internal/release_test.go` fails when the two differ.
 
 | Record | Holds | When |
 | --- | --- | --- |
@@ -382,9 +384,10 @@ build it.
 <!-- zero:rule deploy.sequence since=0.1.0 section=7 -->
 One rung: **release**. Nothing else ships from this repository. A tag `v<X.Y.Z>` pushed to GitHub
 runs `.github/workflows/release.yml`: the whole CI on that tag, then a GitHub release carrying
-`runwatch-v<X.Y.Z>-windows.zip` (the program, `README.md` and `docs/`). A person downloads the zip
-and runs it; the repository does not say how a copy already installed gets updated (there is no
-update from the tray, PLAN.md O6).
+`runwatch-v<X.Y.Z>-windows.zip` (the program, `README.md` and the pages and pictures under `docs/`
+that `README.md` links to). A person downloads the zip and runs it. A copy already installed is
+updated by hand: quit it, replace `runwatch.exe`, start it again (`README.md`, "Updating"). There
+is no update from the tray and no update check (PLAN.md O6), so a release changes no running copy.
 
 The sequence, which the `deploy-release` skill carries out:
 

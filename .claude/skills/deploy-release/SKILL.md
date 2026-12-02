@@ -13,7 +13,7 @@ description: Cut a Runwatch release (push a tag v<X.Y.Z>, which makes GitHub bui
 # Deploy release
 
 A release is a GitHub release of `diegofal/runwatch` carrying `runwatch-v<X.Y.Z>-windows.zip` (the
-program, `README.md` and `docs/`). Pushing the tag `v<X.Y.Z>` runs `.github/workflows/release.yml`:
+program, `README.md` and the pages and pictures under `docs/` that `README.md` links to). Pushing the tag `v<X.Y.Z>` runs `.github/workflows/release.yml`:
 the whole CI on the tag, then `gh release create` with generated notes. People download the zip, so
 a release cannot be recalled once someone has it.
 

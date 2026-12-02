@@ -1,7 +1,8 @@
 name: release
 
 # A tag v* runs the whole CI, then attaches runwatch-<tag>-windows.zip
-# (the program and the docs) to the GitHub release of the tag.
+# (the program, README.md and the docs it links to) to the GitHub release of
+# the tag.
 on:
   push:
     tags: ['v*']
@@ -24,10 +25,15 @@ jobs:
         with:
           name: runwatch-windows
           path: dist
+      # The zip is for a person running Runwatch: README.md and the pages and
+      # pictures it links to. The working records in docs/ (agreements,
+      # runbook, work log, debt register) stay out. internal/release_test.go
+      # fails when this list and README.md's links differ.
       - name: zip
         run: |
           cp README.md dist/
-          cp -r docs dist/docs
+          mkdir dist/docs
+          cp -r docs/ARCHITECTURE.md docs/CONFIGURATION.md docs/TESTING.md docs/TROUBLESHOOTING.md docs/img dist/docs/
           (cd dist && zip -r "../runwatch-${GITHUB_REF_NAME}-windows.zip" .)
       - name: attach
         env:

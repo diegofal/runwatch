@@ -45,6 +45,25 @@ only record until then.
 
 ## Unreleased
 
+### The release zip carries only the pages README.md links to
+
+**What.** `runwatch-v<X.Y.Z>-windows.zip` holds the program, `README.md`, and under `docs/` the
+architecture, configuration, testing and troubleshooting pages and the screenshots. It no longer
+holds the rest of `docs/`.
+
+**Why.** `docs/` gained the working agreements, the runbook, the work log and the debt register
+when Zero was adopted, and the workflow copied the whole folder: every release would have shipped
+them to whoever downloads the zip, in a file that cannot be recalled.
+
+**Decisions.** The list is written out in `release.yml` rather than computed, so the workflow
+stays readable and a renamed page fails the release instead of going missing.
+`internal/release_test.go` ties the list to the links in `README.md` both ways. `CLAUDE.md`, which
+`README.md` also links to, was never in the zip and still is not.
+
+**Breaking.** None: `v0.1.1`, the last release, was cut before those files existed.
+
+**Links.** Branch `debt-cleanup`. The debt register entry, now under Paid.
+
 ### How to update a copy is written down
 
 **What.** `README.md` has an "Updating" section: quit Runwatch, replace `runwatch.exe`, start it.
