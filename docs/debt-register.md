@@ -62,9 +62,9 @@ decision, one of two. Either name the trigger; the one the code supports is: a p
 or in `runwatch.log` on a day when Runwatch was the only tool using the token. Or decide it will
 not be paid, and delete this entry and PLAN.md O4.
 
-**Estimated cost to pay.** Not estimated. GitHub's answers carry the remaining count and the reset
-time (`X-RateLimit-Remaining`, `X-RateLimit-Reset`); nothing in `internal/adapters/github` reads
-them today.
+**Estimated cost to pay.** Not estimated. Half of it exists: the client keeps the remaining count
+and the reset time from every answer (`Client.Rate` in `internal/adapters/github/github.go`), and
+only its own test reads them. What is missing is the watcher slowing down on them.
 
 ---
 
