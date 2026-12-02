@@ -21,18 +21,59 @@ Run the steps in order. Stop at the first failure rather than continuing and rep
 end. Every `gh` and `git push` command carries its account (`GH_TOKEN=$(gh auth token --user diegofal)`),
 because this machine's `gh` holds more than one.
 
-## 0. Preflight, required
-
-Do this before anything else, and stop the release if any step fails. Work in a clean worktree at
-the commit to be released, never by switching the main checkout:
+`gh` reads `GH_TOKEN` itself. `git push` does not: the prefix names the account only while git asks
+`gh` for the password, which is a setting of the machine and not of this repository. Check it before
+relying on it, from the main checkout:
 
 ```bash
-git fetch origin
-git worktree add ../_wt/runwatch-release-v<X.Y.Z> --detach origin/main
-cd ../_wt/runwatch-release-v<X.Y.Z>
+git remote get-url --push origin                              # must start with https://github.com/
+git config --get-all credential.https://github.com.helper     # must name: gh ... auth git-credential
+```
+
+If the remote is not HTTPS, or the helper is not `gh auth git-credential` (`gh auth setup-git` sets
+it), the prefix does not choose the account for `git push`. Stop and tell Diego: the repository does
+not say how to push as a chosen account any other way.
+
+Two paths are used throughout, both absolute, because the steps change directory and a relative path
+then points somewhere else:
+
+- `<main>`: the main checkout. `git rev-parse --show-toplevel`, run there.
+- `<wt>`: the release worktree, `<main>/../_wt/runwatch-release-v<X.Y.Z>` written out in full
+  (`git worktree list` prints it once it exists).
+
+## 0. Preflight, required
+
+Do this before anything else, and stop the release if any step fails.
+
+First the version and the changelog, because they change the commit that is released. Choose the
+version from the latest tag and what changed since, and confirm the new tag does not exist:
+
+```bash
+git -C <main> fetch origin --tags
+git -C <main> tag --sort=-v:refname | head -1
+git -C <main> log <latest tag>..origin/main --oneline
+git -C <main> ls-remote origin 'refs/tags/v<X.Y.Z>'      # must print nothing
+```
+
+If **Unreleased** in `CHANGELOG.md` on `origin/main` has entries, move them to a heading
+`v<X.Y.Z> (<date>)` through a pull request like any other change, and wait until it is merged (its
+own review and its own yes). Nothing below starts before that: the commit released is the one that
+holds the heading, and it is the one that gets tested.
+
+Then work in a clean worktree at the commit to be released, never by switching the main checkout:
+
+```bash
+git -C <main> fetch origin
+git -C <main> worktree add <wt> --detach origin/main
+cd <wt>
 git rev-parse HEAD            # <sha>, the commit this release will be
+grep -n '^## ' CHANGELOG.md | head -3   # the heading v<X.Y.Z> is there, Unreleased has no entries
 task ci                       # Go 1.26 first on PATH
 ```
+
+`<sha>` is fixed from here on. If `origin/main` moves before the tag is pushed, either release
+`<sha>` as tested or remove the worktree and start this section again; never tag a commit that did
+not go through it.
 
 The full suite locally, not "CI was green on the PR". If the browser tests skipped (no Chrome or
 Edge), they did not run: say so and stop.
@@ -52,18 +93,14 @@ service start and stop on a runner that is safe to stop; start at login). They n
 desktop. Ask Diego which he has done, and name in the report each one that was not done as unproven.
 Never start or stop a runner service yourself.
 
-Last, the changelog: move the entries under **Unreleased** in `CHANGELOG.md` to a heading
-`v<X.Y.Z> (<date>)`, through a pull request like any other change, before the tag. The tag goes on
-the commit that holds that heading.
-
 ## 1. Parity
 
 There is no rung below the release: no staging, no preview. That is why the hand checks above are
 part of the preflight, and why a step that was skipped is reported as unproven rather than left out.
 
-Choose the version from the latest tag (`git tag --sort=-v:refname | head -1`) and what changed
-since (`git log <latest tag>..<sha> --oneline`). Confirm the new tag does not exist:
-`git ls-remote origin 'refs/tags/v<X.Y.Z>'` prints nothing.
+Immediately before the confirm, check again that the tag does not exist
+(`git -C <main> ls-remote origin 'refs/tags/v<X.Y.Z>'` prints nothing) and read what the release
+holds: `git -C <main> log <latest tag>..<sha> --oneline`.
 
 ## 2. Confirm
 
@@ -77,18 +114,24 @@ long preflight was given about a different state of the world.
 ## 3. Deploy
 
 ```bash
-git tag -a v<X.Y.Z> -m "Runwatch v<X.Y.Z>" <sha>
-GH_TOKEN=$(gh auth token --user diegofal) git push origin v<X.Y.Z>
+git -C <main> tag -a v<X.Y.Z> -m "Runwatch v<X.Y.Z>" <sha>
+GH_TOKEN=$(gh auth token --user diegofal) git -C <main> push origin v<X.Y.Z>
 ```
 
 One tag, by name. Never `git push --tags`: it sends every local tag, and each `v*` fires a release.
 
-Then follow the run to completion. Do not report success from the push returning:
+Then follow this tag's run to completion. Do not report success from the push returning:
 
 ```bash
-GH_TOKEN=$(gh auth token --user diegofal) gh run list --repo diegofal/runwatch --workflow release.yml --limit 1 --json databaseId,headBranch,status,conclusion
+GH_TOKEN=$(gh auth token --user diegofal) gh run list --repo diegofal/runwatch --workflow release.yml --branch v<X.Y.Z> --json databaseId,headBranch,headSha,status,conclusion
 GH_TOKEN=$(gh auth token --user diegofal) gh run watch <databaseId> --repo diegofal/runwatch --exit-status
 ```
+
+The first command lists only the runs of this tag (for a tag push `headBranch` is the tag). The run
+takes a moment to appear: an empty list means not yet, so repeat the command until it prints a row,
+and do not fall back to "the latest run", which may be another tag's. Take `<databaseId>` from the
+row whose `headBranch` is `v<X.Y.Z>` and whose `headSha` is `<sha>`. If the row shows another
+`headSha`, stop: the tag is not on the commit that was tested.
 
 If the run fails, no release was made. Do not rerun it and do not move the tag: report what failed.
 Deleting the tag to try again is Diego's decision and a runbook entry.
@@ -103,7 +146,7 @@ It must show the tag, `isDraft: false` and the asset `runwatch-v<X.Y.Z>-windows.
 release exists, not what is in it. Then the two checks that do:
 
 ```bash
-git ls-remote origin 'refs/tags/v<X.Y.Z>^{}'          # must print <sha>
+git -C <main> ls-remote origin 'refs/tags/v<X.Y.Z>^{}'   # must print <sha>
 mkdir <a new empty folder> && cd <it>
 GH_TOKEN=$(gh auth token --user diegofal) gh release download v<X.Y.Z> --repo diegofal/runwatch
 unzip -q runwatch-v<X.Y.Z>-windows.zip -d x
@@ -122,7 +165,9 @@ Add an entry at the top of **Executed** in `docs/runbook.md`: the tag, the commi
 of step 3 verbatim, the run's result, the two assertions and what they printed, and the hand checks
 that were not done. Add the day's work-log entry. Both go in through a pull request.
 
-Remove the release worktree: `git worktree remove ../_wt/runwatch-release-v<X.Y.Z>`.
+Remove the release worktree by its absolute path, from the main checkout, whatever directory the
+steps above left you in: `git -C <main> worktree remove <wt>`. Then `git -C <main> worktree list`
+no longer shows it.
 
 ## Report
 

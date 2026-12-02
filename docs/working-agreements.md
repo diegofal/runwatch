@@ -218,6 +218,28 @@ is in `main` first, then delete it with `-D`: `git branch -d` measures against w
 checkout is on, which in a shared clone is someone else's branch, and refuses a branch that is
 merged.
 
+How to confirm depends on how it got there. A pull request merged with rebase is the ordinary case,
+and GitHub writes its commits again with new ids, so the branch's tip is not an ancestor of `main`
+and an ancestry check would refuse a branch that is merged. Ask GitHub instead, and compare with
+the local tip:
+
+```bash
+GH_TOKEN=$(gh auth token --user diegofal) gh pr view <number> --repo diegofal/runwatch --json state,headRefOid
+git rev-parse <branch>
+```
+
+`state` must be `MERGED` and `headRefOid` must be the commit `git rev-parse` prints: what was merged
+is what the branch holds, with no local commit left behind. If they differ, stop and look at the
+extra commits. Then:
+
+```bash
+git worktree remove <the path> && git branch -D <branch>
+GH_TOKEN=$(gh auth token --user diegofal) git push origin --delete <branch>
+```
+
+Only where the change was fast-forwarded in locally (above) are the ids the same, and there the
+ancestry check is the right one:
+
 ```bash
 git merge-base --is-ancestor <branch> main && git worktree remove <the path> && git branch -D <branch>
 ```
@@ -266,6 +288,16 @@ repository. So a command that writes to GitHub carries its account itself,
 `GH_TOKEN=$(gh auth token --user diegofal) gh ...` or the same prefix on `git push`, rather than
 relying on `gh auth switch`. Switching is for a person at a terminal, not for a session that shares
 the machine.
+
+`gh` reads `GH_TOKEN` itself; git does not. The prefix reaches `git push` only because of two things
+that are true of this repository on this machine and are not set by anything in the repository: the
+remote is HTTPS (`git remote get-url --push origin` starts with `https://github.com/`), and git's
+credential helper for `github.com` is `gh auth git-credential`
+(`git config --get-all credential.https://github.com.helper`; `gh auth setup-git` sets it), which
+hands git the token in `GH_TOKEN` when one is set (checked on 2026-12-02 with a placeholder token).
+With an SSH remote, or another helper, the prefix does not choose the account for `git push`: check
+both before relying on it, and where either is different, say that the push account is not pinned
+rather than assuming it is.
 <!-- /zero:rule -->
 
 ---

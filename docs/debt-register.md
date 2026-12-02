@@ -38,6 +38,36 @@ fired); **Estimated cost to pay**.
 
 ## Open
 
+### The release zip carries the whole `docs/` folder, the working records included
+
+| | |
+| --- | --- |
+| **Added** | 2026-12-02, in the pull request that adopted Zero |
+| **Where** | `.github/workflows/release.yml`, the `zip` step (`cp -r docs dist/docs`) |
+| **Decided by** | Diego, in the review of that pull request: record it, leave the workflow as it is |
+
+**What was deferred.** The release workflow copies all of `docs/` into
+`runwatch-v<X.Y.Z>-windows.zip`. That was written when `docs/` held only what a person running
+Runwatch reads (architecture, configuration, testing, troubleshooting, the screenshots). The folder
+now also holds the working agreements, the onboarding, the operating model, the runbook, this
+register and the work log, and the workflow was not narrowed to leave them out.
+
+**Why it was the right call then.** The pull request that added those files changes no workflow and
+no code, and the repository is public, so the zip carries nothing that is not already readable on
+GitHub.
+
+**What it costs while it stands.** Every release ships the working records to whoever downloads the
+zip: files that are of no use to them, that grow with each work-log day, and that stay in the zip as
+they were at the tag. Whatever is written into the runbook or the work log is published a second
+time, in a file that cannot be recalled.
+
+**The trigger.** The next release: before a tag after `v0.1.1` is pushed, decide whether the zip
+keeps only the user documents, and either change the `zip` step or move this entry to Paid with the
+decision to keep it as it is.
+
+**Estimated cost to pay.** Not estimated. The change is in one step of one workflow, and it is
+proven only by a release, since no test builds the zip.
+
 ### No backoff when the GitHub rate limit runs low
 
 | | |
