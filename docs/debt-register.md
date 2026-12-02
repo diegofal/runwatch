@@ -56,10 +56,15 @@ does not count against the limit, so the steady cost is close to nothing (PLAN.m
 shows the 403 or 429 as a problem and keeps asking at the same pace until the limit resets
 (`docs/TROUBLESHOOTING.md`).
 
-**The trigger.** Not recorded. Until one is named this entry is a wish by this file's own rule; it
-is here so the decision in PLAN.md has a place to get one.
+**The trigger.** Not named, and by this file's own rule the entry is a wish until it is. Diego's
+decision, one of two. Either name the trigger; the one the code supports is: a problem line holding
+`rate limit` (the text GitHub sends with its 403 or 429, shown as it comes) appears on the dashboard
+or in `runwatch.log` on a day when Runwatch was the only tool using the token. Or decide it will
+not be paid, and delete this entry and PLAN.md O4.
 
-**Estimated cost to pay.** Not estimated.
+**Estimated cost to pay.** Not estimated. GitHub's answers carry the remaining count and the reset
+time (`X-RateLimit-Remaining`, `X-RateLimit-Reset`); nothing in `internal/adapters/github` reads
+them today.
 
 ---
 
