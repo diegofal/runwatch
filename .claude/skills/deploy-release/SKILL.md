@@ -178,5 +178,6 @@ no longer shows it.
 
 The tag, the commit released, each assertion and its result, anything that failed, every hand check
 that stayed unproven, and that nothing is being held: the release is not a shared environment. The
-copy of Runwatch running on this PC is not updated by a release; the repository does not say how it
-is, so say that it is still the version it was.
+copy of Runwatch running on this PC is not updated by a release: say that it is still the version
+it was, and that updating it is the three steps in `README.md`, "Updating" (quit it from the tray,
+replace its `runwatch.exe`, start it again), which are Diego's to do.

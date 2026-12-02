@@ -74,6 +74,23 @@ found by adding their parent folder to `roots` in the [configuration](docs/CONFI
 your runners are started and stopped by another tool, list them under `managed` there so Runwatch does not
 offer to.
 
+## Updating
+
+Runwatch does not update itself and does not look for new releases: the copy on a PC stays the version it
+is until its `runwatch.exe` is replaced. The dashboard shows the running version beside the name, and
+`runwatch.exe --version` prints it.
+
+1. Right-click the tray icon and choose **Quit Runwatch**. Windows does not let the file of a running
+   program be replaced, and a second copy cannot start while the first holds the dashboard's address.
+2. Put the new `runwatch.exe` where the old one was: unzip the new release's zip over the same folder, or,
+   for a copy built from a clone, bring the clone to the version you want and run `task build` there.
+3. Run `runwatch.exe`.
+
+Settings and history are in the [data folder](docs/CONFIGURATION.md), not beside the program, so they are
+kept. **Start at login** remembers the full path of the `runwatch.exe` that was running when it was ticked:
+replacing the file in place keeps it working. If the new copy goes to another folder, untick it in the old
+copy before quitting and tick it again in the new one.
+
 ## Using it
 
 | You want to | Do this |

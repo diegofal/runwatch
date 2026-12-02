@@ -107,8 +107,9 @@ A release is proven two ways, and both were checked against v0.1.1 on 2026-12-01
 intended commit (`git ls-remote origin 'refs/tags/v<X.Y.Z>^{}'`), and `runwatch.exe --version` from the zip
 prints `runwatch v<X.Y.Z>`. The release run being green is not that proof.
 
-Nothing installs or updates the copy on anyone's PC: each person downloads the zip. How the copy running
-on this PC is brought up to a new release is not written anywhere in the repository.
+Nothing installs or updates the copy on anyone's PC, and the program has no update check: each person
+quits it, replaces `runwatch.exe` and starts it again ([README.md](README.md#updating)). So a release
+changes no running copy, this PC's included: after one, say which version is still running.
 
 ## The runbook, for this repository
 

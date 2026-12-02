@@ -105,7 +105,7 @@ never written to disk or logs.
 | 5 | Local server + dashboard + flyout, loopback rules | Done (`internal/server`, `web/`). Host + header + Origin checks instead of a per-launch token, so the dashboard URL is stable |
 | 6 | Tray: icon states, flyout B, menu A, notifications | Done (`internal/tray`, `tray/shell`, `adapters/notify`). The menu's job rows open the dashboard; stop and re-run live in the flyout and dashboard, where they can ask for confirmation. A notification opens the job or the queue when clicked; it has no Re-run button, because a click on a toast cannot ask for confirmation |
 | 7 | Service start/stop through the admin prompt; `managed` runners are left to their own script | Done; Runwatch shows the reason instead of running another repo's script |
-| 8 | Start at login | Done (tray menu). Packaging and update-from-tray: not built |
+| 8 | Start at login | Done (tray menu). Release zip: done (`.github/workflows/release.yml`, `8161783`). Installer and update-from-tray: not built (O6) |
 | 9 | Demo mode + pretend GitHub (`internal/fakegh`) | Done; added during the build: it is what the tests, the end-to-end tests and `--demo` run on |
 | 10 | CPU and memory: the PC's, and each runner's own processes | Done 2026-11-12 (`adapters/sysusage`, `domain.Meter`). Read every 500 ms without admin; time of processes too short-lived to be seen is shown on its own, not guessed onto a runner |
 
@@ -123,5 +123,5 @@ a finished job's log downloaded. Tray icon, flyout and right-click menu checked 
 | O3 | Organization-level runners | Listed with a problem message; needs the org's repo list to watch |
 | O4 | Backoff when the GitHub rate limit runs low | Polling is ETag-conditional so the steady cost is close to nothing; no backoff yet |
 | O5 | Clean-up of old `_diag` logs | Sizes are shown; deleting is not offered |
-| O6 | Packaging (installer, release workflow), update from the tray | Not built |
+| O6 | Installer, update from the tray | Not built. The release workflow is (`.github/workflows/release.yml`, since v0.1.0): a tag `v*` attaches a zip to a GitHub release. A copy is updated by hand: quit, replace `runwatch.exe`, start (README.md, "Updating") |
 | O7 | macOS and Linux | The core builds anywhere; services, notifications and the tray are Windows-only today |

@@ -45,6 +45,22 @@ only record until then.
 
 ## Unreleased
 
+### How to update a copy is written down
+
+**What.** `README.md` has an "Updating" section: quit Runwatch, replace `runwatch.exe`, start it.
+
+**Why.** Nothing said how a copy already running gets a new release. The program has no update
+check, so the answer is by hand, and two things decide the steps: a running program's file cannot
+be replaced, and "Start at login" stores the full path of the program that was running when it was
+ticked (the Wails autostart entry under the user's `Run` key).
+
+**Decisions.** Documented, not built: update from the tray stays open as PLAN.md O6, which now
+says the release workflow exists.
+
+**Breaking.** None.
+
+**Links.** Branch `debt-cleanup`.
+
 ### The process list is tested on made-up answers, and CI is green again
 
 **What.** `internal/adapters/sysusage` takes the system call that lists the processes as a
