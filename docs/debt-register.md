@@ -1,0 +1,73 @@
+# Technical debt register
+
+<!--
+  Installed by /zero (stage 2: memory). Yours to edit; Zero updates never touch it.
+-->
+
+What was knowingly deferred on Runwatch, why, and what would make it urgent.
+
+This is not a list of everything imperfect. It is a list of **decisions to defer**, made
+deliberately, by someone, at a known time. If nobody decided it, it is not debt, it is just code
+that could be better.
+
+It is also not the list of what is not built or not yet checked: that is
+[PLAN.md](../PLAN.md) section 7 ("Open"), which stays where it is. An item moves from there to here
+only when someone decides to leave it and can name what would change that.
+
+## Why this file exists
+
+Debt that lives in people's heads is indistinguishable from debt nobody knows about. Written down,
+it can be traded against new work honestly.
+
+The field that does the real work is **the trigger**. Debt without a trigger accumulates forever,
+because there is never a day when paying it is obviously more important than shipping. A trigger
+turns it into a decision with a date attached.
+
+## How entries move
+
+Added when the decision to defer is made, in the same pull request as the shortcut. Moved to Paid
+when paid, with the change that paid it. Reviewed when its trigger fires, which is the only
+scheduled event this file has.
+
+Each entry holds: a table with **Added**, **Where** and **Decided by**; **What was deferred** (the
+shortcut, specifically enough to find it in the code); **Why it was the right call then**; **What it
+costs while it stands**; **The trigger** (specific enough that a person can tell whether it has
+fired); **Estimated cost to pay**.
+
+---
+
+## Open
+
+### No backoff when the GitHub rate limit runs low
+
+| | |
+| --- | --- |
+| **Added** | 2026-12-01, carried from PLAN.md O4 (written 2026-11-10) |
+| **Where** | `internal/core/watcher.go` (the polling pace), `internal/adapters/github` |
+| **Decided by** | Recorded in PLAN.md section 7; who decided is not recorded |
+
+**What was deferred.** Polling keeps its pace (10 s busy, 60 s idle) whatever the account's remaining
+rate limit is.
+
+**Why it was the right call then.** Every request is conditional (ETag), and an unchanged answer
+does not count against the limit, so the steady cost is close to nothing (PLAN.md section 7, O4).
+
+**What it costs while it stands.** When another tool sharing the token uses the limit up, Runwatch
+shows the 403 or 429 as a problem and keeps asking at the same pace until the limit resets
+(`docs/TROUBLESHOOTING.md`).
+
+**The trigger.** Not recorded. Until one is named this entry is a wish by this file's own rule; it
+is here so the decision in PLAN.md has a place to get one.
+
+**Estimated cost to pay.** Not estimated.
+
+---
+
+## Paid
+
+<!--
+  Kept rather than deleted. A record of debt actually being paid is the thing that makes the team
+  believe entries here are real and not a graveyard.
+-->
+
+_Nothing paid yet._

@@ -1,0 +1,159 @@
+{
+  "$schema": "https://github.com/diegofal/zero/blob/main/plugins/zero/reference/config.schema.json",
+  "_comment": "Zero, all five stages, installed 2026-12-01 without an interview: every answer was read from the repository (README, CLAUDE.md, PLAN.md, docs/, Taskfile.yml, .github/workflows, git log and reflog, the GitHub repository's settings read with gh) and the recommended option taken where the procedure offers one. One repository, one developer, no tracker. The only thing that ships from here is a GitHub release: a pushed tag v* runs release.yml, which reruns the whole CI and attaches runwatch-<tag>-windows.zip. Nothing else deploys. What the repository could not answer is listed as an open finding in docs/work-log/2026-12-01.md.",
+  "version": 1,
+  "project": {
+    "name": "Runwatch",
+    "owner": "diegofal",
+    "repos": [
+      {
+        "name": ".",
+        "key": "runwatch",
+        "ci": {
+          "workflow": "ci.yml",
+          "branch": "main"
+        }
+      }
+    ],
+    "workspaceRoot": false,
+    "concurrentSessions": 2
+  },
+  "team": {
+    "authors": [
+      {
+        "name": "Diego",
+        "gitLogin": "diegofal"
+      }
+    ],
+    "sharedSurfacesGate": true
+  },
+  "tracker": {
+    "kind": "none"
+  },
+  "vcs": {
+    "defaultBase": "main",
+    "protectedBranches": [
+      "main"
+    ],
+    "branchNaming": "{slug}",
+    "mergeStyle": "rebase",
+    "autoDeletesMergedBranches": false,
+    "worktrees": {
+      "enabled": true,
+      "path": "../_wt/{repo}-{ticket}",
+      "setupCommand": "",
+      "root": "../_wt"
+    }
+  },
+  "logs": {
+    "workLog": {
+      "enabled": true,
+      "path": "docs/work-log/{date}.md",
+      "repo": "."
+    },
+    "runbook": {
+      "enabled": true,
+      "path": "docs/runbook.md",
+      "repo": "."
+    },
+    "changelog": {
+      "enabled": true,
+      "path": "CHANGELOG.md",
+      "repo": "."
+    },
+    "debtRegister": {
+      "enabled": true,
+      "path": "docs/debt-register.md",
+      "repo": "."
+    }
+  },
+  "loggedCommands": {
+    "runbookExtra": [
+      "^git\\s+(-C\\s+\\S+\\s+)?push\\s+\\S+\\s+(refs/tags/)?v\\d",
+      "^git\\s+(-C\\s+\\S+\\s+)?push\\s+(\\S+\\s+)?(--delete\\s+\\S+\\s+|\\S+\\s+:)(refs/tags/)?v\\d",
+      "^gh\\s+release\\s+(create|delete|edit|upload|delete-asset)\\b",
+      "^gh\\s+(repo\\s+edit|api\\s+.*(-X|--method)\\s+(PUT|POST|PATCH|DELETE)\\b)",
+      "^(sc|sc\\.exe|net)\\s+(start|stop|delete|config)\\b.*actions\\.runner\\."
+    ],
+    "workLogExtra": [],
+    "disableBuiltins": []
+  },
+  "install": {
+    "stages": [
+      "rules",
+      "memory",
+      "gates",
+      "procedures",
+      "autonomy"
+    ],
+    "zeroVersion": "0.95.45",
+    "declinedRules": [
+      {
+        "id": "handover.verify-is-not-decide",
+        "reason": "No tracker: there is no ticket and no review state to leave one in. Diego decides in the conversation and on the pull request."
+      },
+      {
+        "id": "deploy.tracker-environment",
+        "reason": "No tracker to label."
+      },
+      {
+        "id": "deploy.resolve-range",
+        "reason": "No tracker: a release range resolves to commits and pull requests, not tickets."
+      },
+      {
+        "id": "deploy.production-gate",
+        "reason": "No tracker statuses to read before a release; the one explicit confirm before the tag is pushed is the gate."
+      }
+    ]
+  },
+  "guardrails": {
+    "detectedStacks": [
+      "go",
+      "task",
+      "github-actions",
+      "gh (release create in release.yml)",
+      "windows services (the runners this app watches)"
+    ],
+    "extraDeny": [
+      "Bash(*stop*actions.runner.*)",
+      "Bash(*delete*actions.runner.*)",
+      "Bash(*Restart-Service*actions.runner.*)",
+      "Bash(*Remove-Service*actions.runner.*)",
+      "Bash(*taskkill*runwatch*)",
+      "Bash(*taskkill*Runner.*)",
+      "Bash(*Stop-Process*-Name*)",
+      "Bash(rm *actions-runner*)",
+      "Bash(*Remove-Item*actions-runner*)"
+    ],
+    "notes": "Derived 2026-12-01 from the repository, with nobody to take it line by line: Diego reads it at the merge. From what can be run here: gh (release.yml creates releases with it) gives gh repo delete, which loses the repository and its releases; a pushed tag v* fires the release workflow, so git push --tags is denied because it sends every local tag unseen, while the named push of one tag stays allowed and the confirm in the deploy-release skill is the gate. From project.concurrentSessions 2: git switch, git checkout -b and git checkout -B (the main checkout's reflog shows branches switched in it). extraDeny answers 'the command that would ruin your week' from the repository's own rules, since nobody was asked: CLAUDE.md hard rules 1 and 5 (tests never touch anything real; runner folders are read-only) and its code rule 'stop a test copy by its exact PID, never by name or path: a real copy may be running'. The service rules are keyed to the literal actions.runner. (internal/adapters/winsvc prefix; compared as a string against the service names on this PC on 2026-12-01: 9 services, all starting with it). The folder rules are keyed to actions-runner, the folder PLAN.md section 1 records and that exists on this PC. Starting a runner service is not denied: it destroys nothing. Surveyed and left out, each because it comes back from the repository or from GitHub: gh release delete and deleting a remote tag (the release is rebuilt by pushing the tag again; force-moving a tag is already refused by the core rule on push --force), gh repo edit --visibility (the repository is public and holds no real information by hard rule 8), git clean and git reset --hard (nothing untracked here is unrebuildable: bin/ and coverage.out), rm of %APPDATA%\\Runwatch (docs/CONFIGURATION.md: history is read again from GitHub; config.json is rewritten with the defaults). No scoped production rules: there is no production resource, only the release."
+  },
+  "environments": [
+    {
+      "name": "release",
+      "promotion": "manual",
+      "trigger": "git tag -a v<X.Y.Z> -m \"Runwatch v<X.Y.Z>\" <sha> && GH_TOKEN=$(gh auth token --user diegofal) git push origin v<X.Y.Z>   (the tag push runs .github/workflows/release.yml: the whole CI, then the GitHub release with runwatch-v<X.Y.Z>-windows.zip)",
+      "healthCheck": "GH_TOKEN=$(gh auth token --user diegofal) gh release view v<X.Y.Z> --repo diegofal/runwatch --json tagName,isDraft,publishedAt,assets",
+      "versionAssertion": "Two checks. (1) The tag is the intended commit: git ls-remote origin 'refs/tags/v<X.Y.Z>^{}' prints <sha>. (2) The program in the release is built from that tag: download runwatch-v<X.Y.Z>-windows.zip from the release into an empty folder, unzip it, and runwatch.exe --version prints 'runwatch v<X.Y.Z>' (Taskfile.yml stamps git describe --tags into main.version, and ci.yml checks out with fetch-depth 0 so the tag is there). Proven on 2026-12-01 against v0.1.1: the tag peels to c63d6f4 and the zip's program printed 'runwatch v0.1.1'.",
+      "shared": false,
+      "deployBy": "person"
+    }
+  ],
+  "sharedResources": [],
+  "autopilot": {
+    "enabled": true
+  },
+  "gates": {
+    "acceptedVersion": "0.95.45",
+    "off": [
+      {
+        "gate": "rollback-gate.cjs",
+        "reason": "Taken on 2026-12-01 without asking, on the ground Diego gave for the same gate in another of his repositories: there is no staging environment to rehearse a rollback on, and a release here is a pushed tag that runs release.yml, not gh workflow run or a merge into a production branch. Going back is telling people to download the previous release, which stays on GitHub."
+      }
+    ]
+  },
+  "docs": {
+    "homeOfRecord": ".",
+    "agreementsPath": "docs/working-agreements.md",
+    "contextSurfaces": []
+  }
+}
