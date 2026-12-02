@@ -36,10 +36,10 @@ log current, in the same pull request rather than as a follow-up.
 
 **Direction.** What gets built, and in what order. A session proposing work is a proposal.
 
-**Merges.** Each one an explicit, per-pull-request approval: his sign-off on the head commit
-(`.claude/rules/approvers.json` names `diegofal` and nobody else), then the merge. Green CI is never
-consent. Autopilot (`autopilot.enabled` in `.claude/zero.config.json`) takes the recommended answer
-to a procedure's questions; it does not sign off and it does not merge.
+**Merges.** Not his any more: since 2026-12-02 a merge waits for a green code review and nothing
+else, with no sign-off and no separate yes (the agreements, section 3). Autopilot
+(`autopilot.enabled` in `.claude/zero.config.json`) takes the recommended answer to a procedure's
+questions and merges on a green review; it does not release.
 
 **Releases.** Every tag push is its own explicit yes, given immediately before the command. A
 release is public and cannot be recalled from whoever downloads it.

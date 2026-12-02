@@ -27,11 +27,15 @@ relying on it, from the main checkout:
 
 ```bash
 git remote get-url --push origin                              # must start with https://github.com/
-git config --get-all credential.https://github.com.helper     # must name: gh ... auth git-credential
+git config --show-origin --get-regexp '^credential\.'         # every helper git may ask, in the order it asks
 ```
 
-If the remote is not HTTPS, or the helper is not `gh auth git-credential` (`gh auth setup-git` sets
-it), the prefix does not choose the account for `git push`. Stop and tell Diego: the repository does
+Read the whole list, not one entry. Git asks the helpers in that order and takes the first
+complete answer, so the prefix chooses the account only when the helpers that apply to
+`https://github.com` are an empty one (a reset, `helper =`) followed by `gh auth git-credential`
+(`gh auth setup-git` writes both), with no generic `credential.helper` left to answer before it and
+no narrower `credential.https://github.com/<path>.helper` entry. If the remote is not HTTPS, or the
+list reads any other way, the prefix does not choose the account for `git push`. Stop and tell Diego: the repository does
 not say how to push as a chosen account any other way.
 
 Two paths are used throughout, both absolute, because the steps change directory and a relative path
@@ -67,7 +71,8 @@ git -C <main> fetch origin
 git -C <main> worktree add <wt> --detach origin/main
 cd <wt>
 git rev-parse HEAD            # <sha>, the commit this release will be
-grep -n '^## ' CHANGELOG.md | head -3   # the heading v<X.Y.Z> is there, Unreleased has no entries
+grep -n '^## v<X.Y.Z> ' CHANGELOG.md     # exactly one line: the heading of this release
+awk '/^## Unreleased/{f=1;next} /^## /{f=0} f' CHANGELOG.md   # the Unreleased section: no entries left in it
 task ci                       # Go 1.26 first on PATH
 ```
 

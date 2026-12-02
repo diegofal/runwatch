@@ -1,6 +1,8 @@
 {
-  "why": "Who may sign a pull request's head off before it merges. Written by /zero autonomy on 2026-12-01 from Diego's standing answer to who approves merges and releases here: the GitHub login diegofal, and nobody else. scripts/approval-gate.cjs reads it: a merge needs a sign-off from one of these people on the head being merged unless required is false, and a merge touching a protected path needs one whatever required says, unless protected is false beside a false required.",
-  "rule": "Nothing merges until one of these people has signed its head off.",
+  "why": "Who may sign a pull request's head off before it merges. Written by /zero autonomy on 2026-12-01 from Diego's standing answer to who approves merges and releases here: the GitHub login diegofal, and nobody else. scripts/approval-gate.cjs reads it: a merge needs a sign-off from one of these people on the head being merged unless required is false, and a merge touching a protected path needs one whatever required says, unless protected is false beside a false required. Diego decided on 2026-12-02, in session, that a merge needs neither his sign-off nor his saying merge, protected paths included: a green code review is what a merge waits for. So required and protected are both false.",
+  "rule": "No sign-off is asked for before a merge. The people below are who would sign if it is turned back on.",
+  "required": false,
+  "protected": false,
   "marker": "zero:approved",
   "checkedOn": "2026-12-01: diegofal is the owner of github.com/diegofal/runwatch and one of the accounts gh holds on this machine (gh auth status).",
   "approvers": [

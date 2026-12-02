@@ -169,9 +169,10 @@ care about.
 
 <!-- zero:rule pr.review-before-merge since=0.94.184 section=3 -->
 **Review before merge.** Nothing merges to `main` until its pull request's head commit
-carries a recorded code review, or a skip with its reason. Diego's sign-off
-(`.claude/rules/approvers.json`) is on the same head commit too, and merging is still its own
-explicit yes.
+carries a recorded code review, or a skip with its reason. No sign-off is asked for and the merge
+needs no separate yes: Diego decided on 2026-12-02 that a green review is what a merge waits for,
+and autopilot takes it from there (`.claude/rules/approvers.json`, `required` and `protected` both
+false). A merge is not a release: a tag push keeps its own explicit yes.
 <!-- /zero:rule -->
 
 <!-- zero:rule review.rounds-are-a-persons since=0.94.200 section=3 -->
@@ -267,7 +268,9 @@ knowledge until it is expensive.
 The line for asking is not difficulty, it is **reversibility and reach**:
 
 - **A question is not a work order.** "Could we...?" gets an answer, not an unrequested change.
-- **Merging is its own approval.** Explicit, per pull request, every time. Green CI is never consent.
+- **A merge waits for a green code review, and for nothing else.** Since 2026-12-02 it needs no
+  sign-off and no separate yes (section 3). Green CI alone is still not enough: the recorded review
+  is what counts.
 - **Every write to a shared surface gates separately.** The GitHub repository (a pull request, a
   comment, a release, a setting), a chat, and anything real on this PC: a runner service, a runner
   folder, a real run on GitHub, the copy of Runwatch that is running. Approval for one write is not

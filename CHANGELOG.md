@@ -57,7 +57,8 @@ real runners are refused.
 rehearsal gate off, what the deny list left out and why.
 
 **Breaking.** None for someone running Runwatch. For someone working on it: branches are cut as
-worktrees, and a merge needs a recorded review and Diego's sign-off.
+worktrees, and a merge needs a recorded review. The sign-off adopted with it on 2026-12-01 was
+turned off on 2026-12-02, by Diego's decision.
 
 **Links.** Branch `zero-adopt`.
 
