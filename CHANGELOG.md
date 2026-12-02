@@ -45,6 +45,14 @@ only record until then.
 
 ## Unreleased
 
+### The tray menu ends as the other tray apps on the PC do
+
+**What.** The last rows are Open dashboard, Open log, Start at login, Quit, in that order, and
+"Quit Runwatch" reads "Quit" (pull request #4, `internal/tray`).
+
+**Why.** Every tray app on the PC ends with the same block, so the hand finds Quit in the same
+place.
+
 ### The release zip carries only the pages README.md links to
 
 **What.** `runwatch-v<X.Y.Z>-windows.zip` holds the program, `README.md`, and under `docs/` the

@@ -143,7 +143,7 @@
     "enabled": true
   },
   "gates": {
-    "acceptedVersion": "0.95.45",
+    "acceptedVersion": "0.95.48",
     "off": [
       {
         "gate": "rollback-gate.cjs",
