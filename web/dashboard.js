@@ -4,7 +4,7 @@
   const { $, esc, cls, t, clock, short, color } = RW;
   const F = RW.fmtDur, FS = RW.fmtShort;
   const WIN = 3600e3, H2 = 2 * 3600e3;
-  const VIEWS = ['now', 'queue', 'history', 'runners'];
+  const VIEWS = ['now', 'queue', 'history', 'runners', 'fleet'];
   const n = v => (Number.isFinite(+v) ? +v : 0);
 
   let view = 'now', histFilter = 'all', confirm = null, jobOpen = null;
@@ -390,7 +390,7 @@
   }
 
   // ---------- wiring ----------
-  const RENDER = { now: renderNow, queue: renderQueue, history: renderHistory, runners: renderRunners };
+  const RENDER = { now: renderNow, queue: renderQueue, history: renderHistory, runners: renderRunners, fleet: RW.fleet.render };
   function render(force) {
     if (!S()) return;
     if (RW.mouseDown && !force) return;
@@ -402,6 +402,7 @@
   }
   function setView(v) {
     view = v;
+    if (v !== 'fleet') RW.fleet.leave();
     document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
     VIEWS.forEach(k => {
       const el = $('#v-' + k);
@@ -420,6 +421,11 @@
       return;
     }
     if (jobOpen) closeJob();
+    if (h === 'fleet' || h.startsWith('fleet=')) {
+      RW.fleet.filter(new URLSearchParams(h).get('fleet') || '');
+      setView('fleet');
+      return;
+    }
     setView(VIEWS.includes(h) ? h : 'now');
   }
   addEventListener('hashchange', route);

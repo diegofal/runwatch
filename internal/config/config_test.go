@@ -8,6 +8,19 @@ import (
 	"time"
 )
 
+func TestFleetPorts(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(EnvDataDir, dir)
+	for _, raw := range []string{`{"peers":{"second":7880}}`, `{"peers":{"This PC":7880}}`, `{"peers":{"bad":65536}}`} {
+		if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(raw), 0600); err != nil {
+			t.Fatal(err)
+		}
+		c, err := Load()
+		if (err == nil) != (c.Peers["second"] == 7880) {
+			t.Fatal(raw, err)
+		}
+	}
+}
 func TestLoadWritesDefaultsThenReadsEdits(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "Runwatch") // does not exist yet
 	t.Setenv(EnvDataDir, dir)

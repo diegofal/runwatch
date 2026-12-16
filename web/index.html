@@ -7,6 +7,8 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 <script src="app.js" defer></script>
+<link rel="stylesheet" href="fleet.css">
+<script src="fleet.js" defer></script>
 <script src="dashboard.js" defer></script>
 </head>
 <body class="dash stale">
@@ -22,12 +24,14 @@
     <a href="#queue" data-v="queue" data-testid="nav-queue">Queue <b id="nQueue"></b></a>
     <a href="#history" data-v="history" data-testid="nav-history">History <b id="nHist"></b></a>
     <a href="#runners" data-v="runners" data-testid="nav-runners">Runners <b id="nRun"></b></a>
+    <a href="#fleet" data-v="fleet" data-testid="nav-fleet">Fleet</a>
     <div class="repoF"><div class="h">Repos</div><div id="repoF"></div></div>
     <div class="note">Stop / re-run → GitHub API.<br>Terminal → this PC's runner logs, live.<br>Start/stop a runner → Windows asks for admin.</div>
   </nav>
   <section class="view" id="v-now"></section>
   <section class="view hide" id="v-queue"></section>
   <section class="view hide" id="v-history"></section>
+  <section class="view hide" id="v-fleet"></section>
   <section class="view hide" id="v-runners"></section>
 </div>
 <div id="drawerHost"></div>

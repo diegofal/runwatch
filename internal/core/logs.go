@@ -20,11 +20,12 @@ const (
 // liveLog is the output seen so far of the job a runner is running, or of
 // the last one it ran.
 type liveLog struct {
-	started time.Time
-	tail    LogTail
-	lines   []domain.LogLine
-	dropped int // lines cut from the front, so indexes stay stable
-	err     string
+	started  time.Time
+	activity time.Time
+	tail     LogTail
+	lines    []domain.LogLine
+	dropped  int // lines cut from the front, so indexes stay stable
+	err      string
 }
 
 // followLocked starts following a runner's job when it picks one up. The
@@ -36,7 +37,7 @@ func (w *Watcher) followLocked(r *domain.Runner) {
 	if cur := w.live[r.Name]; cur != nil && cur.started.Equal(r.JobStarted) {
 		return
 	}
-	w.live[r.Name] = &liveLog{started: r.JobStarted, tail: w.o.NewTail(r.Dir, r.PlanID, r.JobStarted)}
+	w.live[r.Name] = &liveLog{activity: w.o.Now(), started: r.JobStarted, tail: w.o.NewTail(r.Dir, r.PlanID, r.JobStarted)}
 }
 
 // pollTails reads what the busy runners have written since the last call.
@@ -52,6 +53,9 @@ func (w *Watcher) pollTails() {
 	for _, l := range busy {
 		lines, err := l.tail.Poll() // only this goroutine polls
 		w.mu.Lock()
+		if len(lines) > 0 {
+			l.activity = w.o.Now()
+		}
 		l.lines = append(l.lines, lines...)
 		if over := len(l.lines) - liveCap; over > 0 {
 			l.lines = append([]domain.LogLine(nil), l.lines[over:]...)

@@ -28,7 +28,7 @@ One Go program. It reads two sources, joins them into one snapshot, and two fron
 
 | Fact | Source | Why that source |
 |---|---|---|
-| Which runners exist | Registry keys of the services `actions.runner.*` (their `ImagePath`), plus the folders in `roots` | Readable without admin |
+| Which runners exist | Service registry keys, listener executable paths, scheduled task working folders with a runner, and configured roots | Readable without admin |
 | Which repo a runner serves, its name | `<runner>\.runner` (`gitHubUrl`, `agentName`) | The runner's own registration |
 | Service running or stopped | Service manager, query-only access | No admin needed to read |
 | Runner busy, with which job, since when | The newest `_diag\Runner_*.log`: the last `Running job: X` line with no `Job X completed with result:` after it | Known within 2 s, before GitHub's API shows it |
@@ -39,7 +39,7 @@ One Go program. It reads two sources, joins them into one snapshot, and two fron
 | "Usual" time | Median run time of the newest 20 successful jobs of the same repo and name in `history.jsonl` | A fact about the past, not an estimate |
 | Folder sizes | A walk of `_diag` and `_work`, every 10 minutes | Slow on big checkouts, so done rarely |
 | CPU and memory of the PC | `GetSystemTimes` and `GlobalMemoryStatusEx`, every 500 ms; shown as an average over the last 10 s | Exact, no admin |
-| CPU and memory of a runner | The process list (`NtQuerySystemInformation`), every 500 ms: the service's process (its PID comes from the service manager) and everything started under it | One call lists every process with its parent and processor time, without admin and without opening a process; see the limits below |
+| CPU and memory of a runner | The process list (`NtQuerySystemInformation`), every 500 ms: the service or listener process and everything started under it | One call lists every process with its parent and processor time, without admin and without opening a process; see the limits below |
 
 Three details of the GitHub API that shape the code:
 
@@ -76,8 +76,21 @@ hidden: `Usage.Unassigned` is the PC's busy time that no process seen in two rea
 holds the system's interrupt handling). The dashboard shows it as "short-lived". A runner's number is
 therefore what its processes were seen to use: the true figure is that or more, never less.
 
-Nothing is measured for a runner that is not a running service, in a test, or with `services` off. The demo
-has pretend processors (`wiring/demo-usage.go`).
+A Windows listener supplies the root PID when no service owns its folder. A scheduled task
+alone can identify a folder but cannot establish activity. Listener discovery refreshes every
+30 seconds. With `services` off, the host is never queried. The demo has simulated processors.
+
+### Fleet
+
+`GET /api/fleet/local` projects this watcher's latest snapshot into display rows. Each row
+matches jobs by both repository and runner. Two cancellations in 90 minutes flag a pattern.
+A running job needs five minutes without log or step progress and a duration of at least
+ten minutes and twice its usual duration before a low CPU reading can trigger **Check progress**.
+Missing or stale CPU yields **Quiet job**. Without log observations or with collection errors
+the stall signal is suppressed. Warnings never cancel or retry work.
+
+`GET /api/fleet` fetches configured local ports concurrently with a two-second timeout each.
+Only the last good reading per peer is kept in memory. Peer jobs stay outside local controls.
 
 ### The live output and its limits
 

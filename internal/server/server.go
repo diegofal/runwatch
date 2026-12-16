@@ -55,8 +55,14 @@ type server struct {
 // open shows the dashboard at a fragment in the user's browser; nil when
 // there is no tray to do it.
 func New(c Core, version string, static fs.FS, open func(link string) error) http.Handler {
+	return NewFleet(c, version, static, open, nil)
+}
+
+// NewFleet adds read-only machine snapshots without expanding the action API.
+func NewFleet(c Core, version string, static fs.FS, open func(link string) error, peers map[string]int) http.Handler {
 	s := &server{core: c, version: version, open: open}
 	mux := http.NewServeMux()
+	s.mountFleet(mux, peers)
 	mux.HandleFunc("GET /api/state", s.state)
 	mux.HandleFunc("GET /api/events", s.events)
 	mux.HandleFunc("GET /api/log", s.log)
