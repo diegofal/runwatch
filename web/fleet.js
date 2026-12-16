@@ -14,7 +14,8 @@
       return w>0 ? '<i class="fl-'+RW.cls(j.result)+'" style="left:'+l+'%;width:'+w+'%" title="'+esc(j.name+' · '+j.result+' · '+span(j,at))+'"></i>' : '';
     }).join('');
     const state=h.stale?'Stale':r.state;
-    return '<button class="fl-row" data-run="'+esc(key(h,r))+'" aria-pressed="'+(current===key(h,r))+'"><span><strong>'+esc(r.name)+'</strong><small>'+esc(r.repo)+'</small></span><span class="fl-track">'+bars+'</span><span class="fl-state fl-'+RW.cls(state)+'">'+esc(state)+(r.signal&&!h.stale?'<small class="fl-signal">'+esc(r.signal)+'</small>':'')+'</span></button>';
+    const placement=h.local?'This PC · '+r.kind:r.kind;
+    return '<button class="fl-row" data-run="'+esc(key(h,r))+'" aria-pressed="'+(current===key(h,r))+'"><span><strong>'+esc(r.name)+'</strong><small>'+esc(r.repo)+'</small><small>'+esc(placement)+'</small></span><span class="fl-track">'+bars+'</span><span class="fl-state fl-'+RW.cls(state)+'">'+esc(state)+(r.signal&&!h.stale?'<small class="fl-signal">'+esc(r.signal)+'</small>':'')+'</span></button>';
   }
   function detail(h,r) {
     const at=t(h.at);

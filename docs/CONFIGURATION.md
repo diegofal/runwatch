@@ -32,7 +32,7 @@ The data folder is `%APPDATA%\Runwatch` (set `RUNWATCH_DATA_DIR` to use another 
 | `roots` | `[]` | Folders that contain runner folders (or are runner folders). Searched in addition to the runners installed as services. Useful for runners outside automatic discovery. Example: `["D:\\actions-runner"]`. |
 | `addr` | `127.0.0.1:7878` | Where the dashboard is served. Only loopback addresses are accepted; anything else stops the start with an error. |
 | `managed` | `{}` | Runners whose service Runwatch must not start or stop. Maps a pattern over the runner's **folder name** to the reason shown in place of the buttons. Example: `{"billing-*": "Use scripts\\ci-runners.cmd in the billing repo."}`. The pattern is a glob (`*`, `?`). These runners are still watched, and their runs can still be stopped and re-run. |
-| `services` | `true` | Discover Windows services, listener processes and scheduled task working folders. With `false`, only `roots` are searched and no service can be started or stopped. |
+| `services` | `true` | Discover Windows services, listener processes and enabled scheduled task working folders. With `false`, only `roots` are searched and no service can be started or stopped. |
 | `peers` | `{}` | Up to 32 named local ports for the [Fleet tab](#fleet-peers). |
 | `notifications` | `true` | Desktop notifications for a failed job and for a run waiting more than 45 minutes. |
 | `githubApi` | (absent) | API base URL for GitHub Enterprise Server, e.g. `https://ghe.example.com/api/v3`. Absent means `https://api.github.com`. With an Enterprise Server also set `RUNWATCH_GITHUB_TOKEN`: the automatic lookup through `gh` asks for github.com accounts only. |
