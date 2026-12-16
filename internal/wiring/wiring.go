@@ -82,6 +82,9 @@ func Start(ctx context.Context, o Options) (*App, error) {
 	ctx, a.cancel = context.WithCancel(ctx)
 	historyPath := filepath.Join(cfg.DataDir, "history.jsonl")
 	if o.Demo {
+		cfg.Peers = nil
+	}
+	if o.Demo {
 		if historyPath, err = a.startDemo(ctx, &cfg); err != nil {
 			return nil, err
 		}
@@ -114,6 +117,7 @@ func Start(ctx context.Context, o Options) (*App, error) {
 		demo := newDemoPC(mach)
 		pc, usage = demo, demo.Read
 	case cfg.Services:
+		mach.EnableListeners()
 		usage = sysusage.Read
 	}
 	a.Watcher = core.New(core.Options{
@@ -152,7 +156,7 @@ func (a *App) serve(cfg config.Config, version string) error {
 		ln.Close() //nolint:errcheck // the write error is the one reported
 		return fmt.Errorf("write url.txt: %w", err)
 	}
-	a.srv = &http.Server{Handler: server.New(a.Watcher, version, web.Files, a.open), ReadHeaderTimeout: 10 * time.Second}
+	a.srv = &http.Server{Handler: server.NewFleet(a.Watcher, version, web.Files, a.open, cfg.Peers), ReadHeaderTimeout: 10 * time.Second}
 	a.wg.Go(func() {
 		if err := a.srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			a.Logf("web server: %v", err)

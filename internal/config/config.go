@@ -34,7 +34,8 @@ const DefaultAddr = "127.0.0.1:7878"
 type Config struct {
 	// Roots are folders that hold runner folders, searched in addition to
 	// the runners installed as Windows services.
-	Roots []string `json:"roots"`
+	Roots []string       `json:"roots"`
+	Peers map[string]int `json:"peers,omitempty"`
 	// Addr is the address the dashboard listens on. Only loopback is accepted.
 	Addr string `json:"addr"`
 	// GitHubAPI is the API base URL; empty means https://api.github.com.
@@ -103,6 +104,14 @@ func Load() (Config, error) {
 	}
 	if c.Addr == "" {
 		c.Addr = DefaultAddr
+	}
+	if len(c.Peers) > 32 {
+		return c, errors.New("at most 32 fleet peers")
+	}
+	for name, port := range c.Peers {
+		if strings.TrimSpace(name) == "" || strings.EqualFold(name, "This PC") || port < 1 || port > 65535 {
+			return c, errors.New("fleet peers need a unique machine name and local port")
+		}
 	}
 	return c, nil
 }

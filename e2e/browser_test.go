@@ -126,6 +126,14 @@ func TestTheDashboardInABrowser(t *testing.T) {
 	b.text(hook("fact-waiting"), "2")
 	b.text(`[data-testid="lane"][data-runner="app-1"]`, "unit")
 
+	a.world.NextStep(unit)
+	b.click(hook("nav-fleet"))
+	b.text("#v-fleet", "app-1")
+	b.text("#v-fleet", "Run tests")
+	b.run("filter fleet by repository", chromedp.Navigate(a.url+"/#fleet=example%2Fapp"))
+	b.text("#v-fleet", "example/app")
+	b.click(hook("nav-now"))
+
 	// The running job: steps and a terminal that grows while it runs.
 	b.click(`[data-testid="lane"][data-runner="app-1"] ` + hook("lane-current"))
 	b.text(hook("job-status"), "in progress")
@@ -190,6 +198,19 @@ func TestTheDashboardInABrowser(t *testing.T) {
 // TestTheFlyoutInABrowser drives the tray's flyout page at the size of its
 // window: numbers, a running job's mini terminal, stop with confirmation,
 // and re-running a failed job.
+func TestFleetPhone(t *testing.T) {
+	a := start(t)
+	b := openBrowser(t, 390, 844)
+	b.run("open Fleet at phone width", chromedp.Navigate(a.url+"/#fleet=example%2Fapp"))
+	b.text("#v-fleet", "app-1")
+	var fits bool
+	b.run("measure the dashboard", chromedp.Evaluate(`document.documentElement.scrollWidth<=innerWidth && document.querySelector('#v-fleet').scrollWidth<=innerWidth && !document.querySelector('#v-fleet').innerText.includes('billing-1')`, &fits))
+	if !fits {
+		t.Fatal("fleet exceeds phone width or ignores the requested repo")
+	}
+	b.clean()
+}
+
 func TestTheFlyoutInABrowser(t *testing.T) {
 	a := start(t)
 	failed := a.world.Push("example/app", "fix/lease-floor", "lint")

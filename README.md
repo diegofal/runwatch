@@ -78,11 +78,13 @@ First start, step by step:
    read; [Troubleshooting](docs/TROUBLESHOOTING.md) has each message.
 4. Right-click the icon and tick **Start at login** to keep it running.
 
-Runwatch finds the runners by itself: it lists the Windows services named `actions.runner.*` and reads each
-one's folder. No configuration is needed for the usual setup. Runners that are not installed as services are
-found by adding their parent folder to `roots` in the [configuration](docs/CONFIGURATION.md). If some of
-your runners are started and stopped by another tool, list them under `managed` there so Runwatch does not
-offer to.
+Runwatch finds Windows runner services, running listeners and scheduled tasks whose working
+folders contain a runner. For other folders, set `roots` in the [configuration](docs/CONFIGURATION.md).
+List services controlled by another tool under `managed` to hide the start and stop buttons.
+
+Open **Fleet** to see the last 90 minutes by machine and repository. Select a runner to inspect
+its current step, recent jobs and signs of a stall. To include another PC or disposable Linux
+runners from Timon, [connect a peer](docs/CONFIGURATION.md#fleet-peers).
 
 ## Updating
 

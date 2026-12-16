@@ -398,6 +398,9 @@ func (w *Watcher) shownRunnersLocked(active []domain.Job) []domain.Runner {
 	runners := append([]domain.Runner(nil), w.runners...)
 	for i := range runners {
 		r := &runners[i]
+		if l := w.live[r.Name]; r.Busy && l != nil && l.started.Equal(r.JobStarted) && l.err == "" {
+			r.LastActivity = l.activity
+		}
 		if u, ok := w.runnerUsage[r.Name]; ok {
 			r.Usage = &u
 		}

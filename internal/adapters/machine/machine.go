@@ -18,7 +18,8 @@ import (
 // Machine reads the runners under Roots plus those installed as services.
 type Machine struct {
 	// Roots are folders holding runner folders (or runner folders themselves).
-	Roots []string
+	Roots     []string
+	Listeners func(context.Context) ([]listener, error)
 	// Services lists the runner services; nil = none (tests, other OSes).
 	Services func() ([]winsvc.Service, error)
 	// ControlFn starts or stops a service.
@@ -34,7 +35,7 @@ func New(roots []string) *Machine {
 // whose files cannot be read is returned with Problem set; the error is for
 // failures that are not one runner's (a root that cannot be listed, the
 // service manager).
-func (m *Machine) Runners(context.Context) ([]domain.Runner, error) {
+func (m *Machine) Runners(ctx context.Context) ([]domain.Runner, error) {
 	var errs []error
 	var services []winsvc.Service
 	if m.Services != nil {
@@ -49,6 +50,18 @@ func (m *Machine) Runners(context.Context) ([]domain.Runner, error) {
 		byDir[strings.ToLower(filepath.Clean(s.Dir))] = s
 		extra = append(extra, s.Dir)
 	}
+	listeners := map[string]int{}
+	if m.Listeners != nil {
+		found, err := m.Listeners(ctx)
+		if err != nil {
+			errs = append(errs, err)
+		}
+		for _, l := range found {
+			extra = append(extra, l.Dir)
+			key := strings.ToLower(filepath.Clean(l.Dir))
+			listeners[key] = max(listeners[key], l.PID)
+		}
+	}
 	dirs, err := runnerfs.Discover(m.Roots, extra)
 	if err != nil {
 		errs = append(errs, err)
@@ -61,6 +74,8 @@ func (m *Machine) Runners(context.Context) ([]domain.Runner, error) {
 		}
 		if s, ok := byDir[strings.ToLower(dir)]; ok {
 			r.Service, r.State, r.PID = s.Name, s.State, s.PID
+		} else if pid := listeners[strings.ToLower(dir)]; pid > 0 {
+			r.PID, r.State = pid, domain.ServiceRunning
 		}
 		runners = append(runners, r)
 	}

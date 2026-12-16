@@ -39,11 +39,12 @@ type Runner struct {
 	State ServiceState `json:"state"`
 	// Busy, JobName, JobStarted and PlanID come from the runner's own log,
 	// so they are known before GitHub's API catches up.
-	Busy       bool      `json:"busy"`
-	JobName    string    `json:"jobName,omitempty"`
-	JobStarted time.Time `json:"jobStarted,omitzero"`
-	PlanID     string    `json:"-"`
-	JobID      int64     `json:"jobId,omitempty"` // GitHub's id, once matched
+	LastActivity time.Time `json:"-"`
+	Busy         bool      `json:"busy"`
+	JobName      string    `json:"jobName,omitempty"`
+	JobStarted   time.Time `json:"jobStarted,omitzero"`
+	PlanID       string    `json:"-"`
+	JobID        int64     `json:"jobId,omitempty"` // GitHub's id, once matched
 	// Labels are the labels GitHub has for this runner (self-hosted,
 	// Windows, X64 and the ones given at registration). Nil means they
 	// could not be read; see Ours.

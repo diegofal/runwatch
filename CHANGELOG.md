@@ -45,6 +45,22 @@ only record until then.
 
 ## Unreleased
 
+### See runners across machines and investigate quiet jobs
+
+**What.** Fleet groups runners by machine, filters by repository and shows recent jobs.
+Windows discovery also picks up listener processes and scheduled task working folders.
+
+**Why.** A runner started outside the service manager could be invisible during a long job.
+The timeline and activity hints help distinguish a quiet step from a lost connection.
+
+**Decisions.** Peer connections are opt-in and read-only in Fleet. A stale machine keeps
+its last reading and contributes no active capacity. Warnings leave interventions to the operator.
+
+**Breaking.** No migration. Existing installations with service discovery enabled may see more runners.
+Set `services` to false and configure `roots` to use folder discovery alone.
+
+**Links.** [Fleet setup](docs/CONFIGURATION.md#fleet-peers) and [signal rules](docs/ARCHITECTURE.md#fleet).
+
 ### The tray menu ends as the other tray apps on the PC do
 
 **What.** The last rows are Open dashboard, Open log, Start at login, Quit, in that order, and
