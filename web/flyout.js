@@ -31,7 +31,7 @@
     const jobs = st.active.filter(j => j.status === 'in_progress');
     // Busy by the runner's own files, but GitHub has not reported the job yet.
     for (const r of st.runners) {
-      if (r.busy && r.jobName && !jobs.some(j => j.runner === r.name)) {
+      if (r.busy && r.jobName && !jobs.some(j => j.repo === r.repo && j.runner === r.name)) {
         jobs.push({ partial: true, id: r.jobId, repo: r.repo, name: r.jobName, startedAt: r.jobStarted, runner: r.name, status: 'in_progress', usualSec: 0, steps: [] });
       }
     }
@@ -63,7 +63,7 @@
       <div class="l1"><span class="rn">${esc(j.runner)}</span><span class="nm">${esc(j.name)}</span><span class="el ${over ? 'over' : ''}">${F(el)}</span></div>
       <div class="l2"><span class="br">${esc(j.branch || (j.partial ? 'not on GitHub yet' : ''))}</span><span class="stp">${p.n ? `· ${p.k}/${p.n} ${esc(p.name)}` : ''}</span><span class="us">${usual > 0 ? 'usual ' + FS(usual) : 'usual —'}</span></div>
       <div class="bar ${over ? 'over' : ''}"><i style="width:${usual > 0 ? Math.min(100, el / usual * 100).toFixed(1) : 0}%"></i></div>
-      ${j.partial ? '' : `<div class="acts"><button class="btn" data-a="term" data-id="${esc(key)}">${open ? '▾' : '▸'} terminal</button><button class="btn stop" data-a="stop" data-testid="fly-stop" data-repo="${esc(j.repo)}" data-id="${esc(j.runId)}" ${RW.pending('run:' + runKey) ? 'disabled' : ''}>■ stop</button></div>`}
+      ${j.partial || j.remote ? '' : `<div class="acts"><button class="btn" data-a="term" data-id="${esc(key)}">${open ? '▾' : '▸'} terminal</button><button class="btn stop" data-a="stop" data-testid="fly-stop" data-repo="${esc(j.repo)}" data-id="${esc(j.runId)}" ${RW.pending('run:' + runKey) ? 'disabled' : ''}>■ stop</button></div>`}
       ${extra}</div>`;
   }
 
@@ -89,7 +89,7 @@
     const failed = st.recent.filter(j => j.conclusion === 'failure' && t(j.finishedAt) && now - t(j.finishedAt) < 3600e3);
     const fails = failed.slice(0, 4).map(j => {
       const key = RW.jobKey(j), kJob = 'rerun:' + key, m = RW.msg(kJob);
-      return `<div class="fail" data-testid="fly-failed" data-job="${esc(j.id)}" data-key="${esc(key)}" title="${esc(j.repo)} · open in the dashboard"><span class="x0">✕</span><span class="t">${esc(short(j.repo))} · ${esc(j.name)}${j.runner ? ` <span>on ${esc(j.runner)}</span>` : ''}</span><span class="ago">${FS((now - t(j.finishedAt)) / 1000)} ago</span><button class="btn go" data-a="rerun" data-testid="fly-rerun" data-repo="${esc(j.repo)}" data-id="${esc(j.id)}" ${RW.pending(kJob) ? 'disabled' : ''}>↻ re-run</button></div>${m ? `<div class="failmsg">${m}</div>` : ''}`;
+      return `<div class="fail" data-testid="fly-failed" data-job="${esc(j.id)}" data-key="${esc(key)}" title="${esc(j.repo)} · open in the dashboard"><span class="x0">✕</span><span class="t">${esc(short(j.repo))} · ${esc(j.name)}${j.runner ? ` <span>on ${esc(j.runner)}</span>` : ''}</span><span class="ago">${FS((now - t(j.finishedAt)) / 1000)} ago</span><button ${j.remote?"hidden":""} class="btn go" data-a="rerun" data-testid="fly-rerun" data-repo="${esc(j.repo)}" data-id="${esc(j.id)}" ${RW.pending(kJob) ? 'disabled' : ''}>↻ re-run</button></div>${m ? `<div class="failmsg">${m}</div>` : ''}`;
     }).join('');
     RW.setHTML($('#list'), `<div class="sect"><span>Running now</span><span>step · time / usual</span></div>
       ${run.map(jobRow).join('') || '<div class="none">Nothing is running.</div>'}

@@ -22,7 +22,19 @@ const (
 // selfHosted is the label every self-hosted runner carries.
 const selfHosted = "self-hosted"
 
-// Ours reports whether a job belongs on this machine's runners.
+// Matches uses the registration ID within its repository. Old logs and
+// local installations without an ID can still be joined by name.
+func Matches(r Runner, j Job) bool {
+	if !strings.EqualFold(r.Repo, j.Repo) {
+		return false
+	}
+	if r.ID > 0 && j.RunnerID > 0 {
+		return r.ID == j.RunnerID
+	}
+	return r.Name == j.Runner && r.Name != ""
+}
+
+// Ours reports whether a job belongs on the supplied runners.
 //
 // A job that a runner picked up is ours when that runner is one of ours.
 // A job still waiting is ours the way GitHub decides it: when one of our
@@ -37,7 +49,7 @@ const selfHosted = "self-hosted"
 func Ours(j Job, runners []Runner) bool {
 	if j.Runner != "" {
 		for _, r := range runners {
-			if r.Name == j.Runner {
+			if Matches(r, j) {
 				return true
 			}
 		}
@@ -80,7 +92,7 @@ func carriesAll(have, want []string) bool {
 // Summarize computes the tray's numbers. Active holds queued and running
 // jobs, recent the finished ones.
 func Summarize(runners []Runner, active, recent []Job, now time.Time) Summary {
-	s := Summary{Total: len(runners), Repos: []RepoSummary{}}
+	s := Summary{Repos: []RepoSummary{}}
 	byRepo := map[string]*RepoSummary{}
 	repo := func(name string) *RepoSummary {
 		if r, ok := byRepo[name]; ok {
@@ -90,6 +102,10 @@ func Summarize(runners []Runner, active, recent []Job, now time.Time) Summary {
 		return byRepo[name]
 	}
 	for _, r := range runners {
+		if r.Stale || (r.Remote && r.State != ServiceRunning) {
+			continue
+		}
+		s.Total++
 		rs := repo(r.Repo)
 		rs.Runners++
 		if r.State != ServiceStopped {

@@ -49,9 +49,9 @@ Three details of the GitHub API that shape the code:
   runner name and a start time (`domain.Job.Started`). The wait is "now − created" while queued.
 - There is no endpoint to cancel one job. "Stop" is `POST /runs/{id}/cancel`.
 
-The join between the two sources is the runner's name: a job in progress whose `runner_name` is a runner on
-this PC is that runner's job. A job that ran on some other machine's runner for the same repo is not ours
-and is left out.
+Match the repository and runner ID from the registration and job. Older records missing
+an ID fall back to the name within that repository. Local records own process telemetry
+and controls. Remote records appear only for repositories explicitly watched.
 
 A **waiting** job has no runner yet, so it is matched the way GitHub matches it (`domain.Ours`): it is ours
 when one of this PC's runners for that repo carries every label the job asks for, compared without regard to
@@ -80,17 +80,21 @@ A Windows listener supplies the root PID when no service owns its folder. A sche
 alone can identify a folder but cannot establish activity. Listener discovery refreshes every
 30 seconds. With `services` off, the host is never queried. The demo has simulated processors.
 
-### Fleet
+### Overview
 
-`GET /api/fleet/local` projects this watcher's latest snapshot into display rows. Each row
-matches jobs by both repository and runner. Two cancellations in 90 minutes flag a pattern.
+The watcher joins repository registrations, job assignments and local listeners in one snapshot.
+An explicit watch refreshes inventory at the normal poll cadence, with a minimum interval of
+ten seconds. A failed inventory read retains stale rows outside capacity, retries after a minute,
+and allows live job assignments to establish activity. Each poll reconciles the latest 20
+completed runs, including jobs whose one-use runner disappeared between polls. Run IDs and update
+times avoid reloading unchanged jobs. A burst exceeding this window can leave gaps.
+Box names are inferred from labels and runner names. They are hints about placement.
+
+Two cancellations in 90 minutes flag a pattern.
 A running job needs five minutes without log or step progress and a duration of at least
 ten minutes and twice its usual duration before a low CPU reading can trigger **Check progress**.
 Missing or stale CPU yields **Quiet job**. Without log observations or with collection errors
 the stall signal is suppressed. Warnings never cancel or retry work.
-
-`GET /api/fleet` fetches configured local ports concurrently with a two-second timeout each.
-Only the last good reading per peer is kept in memory. Peer jobs stay outside local controls.
 
 ### The live output and its limits
 
@@ -124,6 +128,7 @@ source, text and the time it started. The data it could not refresh stays as it 
 | `GET /api/state` | The Snapshot as JSON, plus `version` |
 | `GET /api/events` | Server-sent events: the same JSON at connect and after each change, at most once a second |
 | `GET /api/log?repo=&job=&from=` | Lines of a job's output from index `from`: `{lines, next, source, done, note}` with `source` = `live`, `github` or `none` |
+| `POST /api/watch` `{repo, action}` | Add or remove a repository from GitHub discovery with `add` or `remove` |
 | `POST /api/cancel` `{repo, runId}` | Cancels the run. `{ok, jobs}` |
 | `POST /api/rerun-job` `{repo, jobId}` | Re-runs a finished job |
 | `POST /api/rerun-failed` `{repo, runId}` | Re-runs a finished run's failed and cancelled jobs |

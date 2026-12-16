@@ -118,7 +118,7 @@ func (w *World) AddRunner(repo, name string) (*Runner, error) {
 		return nil, err
 	}
 	// The real runner writes .runner with a byte order mark.
-	cfg := fmt.Sprintf("\xef\xbb\xbf{\n  \"agentId\": 1,\n  \"agentName\": %q,\n  \"gitHubUrl\": \"https://github.com/%s\",\n  \"workFolder\": \"_work\"\n}", name, repo)
+	cfg := fmt.Sprintf("\xef\xbb\xbf{\n  \"agentId\": %d,\n  \"agentName\": %q,\n  \"gitHubUrl\": \"https://github.com/%s\",\n  \"workFolder\": \"_work\"\n}", len(w.runners)+1, name, repo)
 	if err := os.WriteFile(filepath.Join(dir, ".runner"), []byte(cfg), 0o644); err != nil {
 		return nil, err
 	}
@@ -488,10 +488,14 @@ func (w *World) listRunners(rw http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		labels := []map[string]any{}
+		platform := "Windows"
 		for _, l := range x.Labels {
+			if strings.EqualFold(l, "linux") || strings.EqualFold(l, "macOS") {
+				platform = l
+			}
 			labels = append(labels, map[string]any{"name": l, "type": "custom"})
 		}
-		runners = append(runners, map[string]any{"id": i + 1, "name": x.Name, "os": "Windows", "status": "online",
+		runners = append(runners, map[string]any{"id": i + 1, "name": x.Name, "os": platform, "status": "online",
 			"busy": x.job != nil, "labels": labels})
 	}
 	w.mu.Unlock()

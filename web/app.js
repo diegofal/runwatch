@@ -127,7 +127,7 @@
     if (!Array.isArray(s.summary.repos)) s.summary.repos = [];
     const at = t(s.at);
     if (at) offset = at - Date.now();
-    const repos = new Set();
+    const repos = new Set(s.watched || []);
     s.summary.repos.forEach(r => repos.add(r.repo));
     s.runners.forEach(r => repos.add(r.repo));
     RW.jobs = new Map();

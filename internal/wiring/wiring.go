@@ -81,8 +81,10 @@ func Start(ctx context.Context, o Options) (*App, error) {
 
 	ctx, a.cancel = context.WithCancel(ctx)
 	historyPath := filepath.Join(cfg.DataDir, "history.jsonl")
+	saveWatch := cfg.SaveWatch
 	if o.Demo {
-		cfg.Peers = nil
+		cfg.Watched = nil
+		saveWatch = nil
 	}
 	if o.Demo {
 		if historyPath, err = a.startDemo(ctx, &cfg); err != nil {
@@ -120,7 +122,7 @@ func Start(ctx context.Context, o Options) (*App, error) {
 		mach.EnableListeners()
 		usage = sysusage.Read
 	}
-	a.Watcher = core.New(core.Options{
+	a.Watcher = core.New(core.Options{Watched: cfg.Watched, SaveWatch: saveWatch,
 		GitHub:  github.New(cfg.GitHubAPI, tokens, nil),
 		Machine: pc,
 		Usage:   usage,
@@ -156,7 +158,7 @@ func (a *App) serve(cfg config.Config, version string) error {
 		ln.Close() //nolint:errcheck // the write error is the one reported
 		return fmt.Errorf("write url.txt: %w", err)
 	}
-	a.srv = &http.Server{Handler: server.NewFleet(a.Watcher, version, web.Files, a.open, cfg.Peers), ReadHeaderTimeout: 10 * time.Second}
+	a.srv = &http.Server{Handler: server.New(a.Watcher, version, web.Files, a.open), ReadHeaderTimeout: 10 * time.Second}
 	a.wg.Go(func() {
 		if err := a.srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			a.Logf("web server: %v", err)
@@ -216,6 +218,9 @@ func (a *App) measure(ctx context.Context) {
 		for _, r := range a.Watcher.Snapshot().Runners {
 			if ctx.Err() != nil {
 				return
+			}
+			if r.Remote {
+				continue
 			}
 			diag, work, err := runnerfs.Sizes(r.Dir)
 			if err != nil {

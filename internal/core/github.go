@@ -3,7 +3,9 @@ package core
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -23,6 +25,12 @@ func (w *Watcher) PollGitHub(ctx context.Context) {
 		if r.Repo != "" && !seen[r.Repo] {
 			seen[r.Repo] = true
 			repos = append(repos, r.Repo)
+		}
+	}
+	for _, repo := range w.o.Watched {
+		if validRepo(repo) && !slices.ContainsFunc(repos, func(name string) bool { return strings.EqualFold(repo, name) }) {
+			seen[repo] = true
+			repos = append(repos, repo)
 		}
 	}
 	for repo := range w.repos {
@@ -91,24 +99,37 @@ func (w *Watcher) refreshLabels(ctx context.Context, repo string, rs *repoState)
 	if !due {
 		return
 	}
-	labels, err := w.o.GitHub.RunnerLabels(ctx, repo)
+	inventory, err := w.o.GitHub.Registrations(ctx, repo)
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if err != nil {
 		w.o.Logf("github %s: runner labels: %v", repo, err)
 		rs.labelsNext = now.Add(labelsRetry)
+		if w.watching(repo) {
+			rs.labelsNext = now.Add(time.Minute)
+			rs.labelsProblem = &domain.Problem{Source: "github " + repo, Since: now, Text: "Runner inventory unavailable. Idle runners unknown. Showing assignments from jobs. " + err.Error()}
+			return
+		}
 		rs.labelsProblem = &domain.Problem{Source: "github " + repo + " runner labels", Since: now,
 			Text: "Could not read the runners' labels (it needs an account that administers the repo): " + err.Error() +
 				". Until it can, a waiting job is counted only if it asks for the self-hosted label; jobs asking only for a custom label are not shown."}
 		return
 	}
+	labels := map[string][]string{}
+	for name, r := range inventory {
+		labels[name] = r.Labels
+	}
+	rs.inventory = inventory
 	rs.labels, rs.labelsNext, rs.labelsProblem = labels, now.Add(labelsEvery), nil
+	if w.watching(repo) {
+		rs.labelsNext = now.Add(10 * time.Second)
+	}
 	for i := range w.runners {
 		if w.runners[i].Repo != repo {
 			continue
 		}
 		w.runners[i].Labels = labels[w.runners[i].Name]
-		if w.runners[i].Labels == nil {
+		if w.runners[i].Labels == nil && !w.watching(repo) {
 			rs.labelsNext = now.Add(labelsRetry) // GitHub does not list this runner (yet): look again sooner
 		}
 	}
@@ -129,10 +150,12 @@ func (w *Watcher) pollRepo(ctx context.Context, repo string) {
 	for id, r := range rs.runs {
 		prev[id] = r
 	}
+	watched := w.watching(repo)
+	seen := rs.completed
 	backfilled := rs.backfilled
 	w.mu.Unlock()
 
-	lists, err := w.listRuns(ctx, repo, backfilled)
+	lists, err := w.listRuns(ctx, repo, backfilled && !watched)
 	if err != nil {
 		// Nothing could be listed: keep everything as it was, beside the problem.
 		w.o.Logf("github %s: %v", repo, err)
@@ -142,18 +165,14 @@ func (w *Watcher) pollRepo(ctx context.Context, repo string) {
 		return
 	}
 	next, ended := split(lists.live, prev)
-	all := append(append(append([]domain.Run{}, lists.live...), ended...), lists.past...)
+	all, completed := changedRuns(lists, ended, seen)
 	jobs, jobsErr := w.fetchJobs(ctx, repo, all)
+	if watched {
+		markRemote(jobs, runners, rs.inventory)
+	}
 	keepUnread(next, prev, lists.live, ended, jobs)
 
-	var finished []domain.Job
-	for _, js := range jobs {
-		for _, j := range js {
-			if j.Status == domain.StatusCompleted && domain.Ours(j, runners) {
-				finished = append(finished, j)
-			}
-		}
-	}
+	finished := finishedJobs(jobs, runners)
 	added, addErr := w.o.History.Add(finished)
 
 	w.mu.Lock()
@@ -178,6 +197,9 @@ func (w *Watcher) pollRepo(ctx context.Context, repo string) {
 		rs.problem = &domain.Problem{Source: "history", Text: addErr.Error(), Since: now}
 	default:
 		rs.backfilled = true
+		if watched {
+			rs.completed = completed
+		}
 	}
 }
 
@@ -270,4 +292,41 @@ func (w *Watcher) fetchJobs(ctx context.Context, repo string, runs []domain.Run)
 	}
 	wg.Wait()
 	return out, first
+}
+
+func markRemote(jobs map[int64][]domain.Job, runners []domain.Runner, inventory map[string]domain.Runner) {
+	for _, group := range jobs {
+		for i, j := range group {
+			group[i].Remote = !domain.Ours(j, runners) && remoteJob(j, inventory)
+		}
+	}
+}
+
+// A one-job runner can register, run and exit between two polls. Reconcile
+// the latest completed runs, fetching jobs only for new or changed runs.
+func changedRuns(lists runLists, ended []domain.Run, seen map[int64]time.Time) ([]domain.Run, map[int64]time.Time) {
+	all := append(append([]domain.Run{}, lists.live...), ended...)
+	completed := map[int64]time.Time{}
+	for _, r := range lists.past {
+		completed[r.ID] = r.UpdatedAt
+		if stamp, ok := seen[r.ID]; ok && stamp.Equal(r.UpdatedAt) {
+			continue
+		}
+		if !slices.ContainsFunc(all, func(x domain.Run) bool { return x.ID == r.ID }) {
+			all = append(all, r)
+		}
+	}
+	return all, completed
+}
+
+func finishedJobs(jobs map[int64][]domain.Job, runners []domain.Runner) []domain.Job {
+	var finished []domain.Job
+	for _, js := range jobs {
+		for _, j := range js {
+			if j.Status == domain.StatusCompleted && (j.Remote || domain.Ours(j, runners)) {
+				finished = append(finished, j)
+			}
+		}
+	}
+	return finished
 }

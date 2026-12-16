@@ -1,6 +1,6 @@
 # runwatch
 
-See why a GitHub Actions build is waiting on your Windows PC. One local dashboard shows the queue, busy self-hosted runners and live job logs.
+See why a GitHub Actions build is waiting on your Windows PC. One local dashboard shows the queue, the busy self-hosted runners of this PC and of the repositories you watch, and live job logs.
 
 **Go · Windows tray and local web dashboard**
 
@@ -8,9 +8,9 @@ See why a GitHub Actions build is waiting on your Windows PC. One local dashboar
 
 ## In practice
 
-A pull request is waiting for a check. Open **Now** to see which jobs have the runners, then open a job to read its current step and output. If a job has failed, you can inspect it and rerun it from the same dashboard.
+A pull request is waiting for a check. Open **Overview** to see which jobs have the runners, then open a job to read its current step and output. If a job has failed, you can inspect it and rerun it from the same dashboard.
 
-![Now tab with the runner timeline, active jobs and queue on demo data](docs/img/dashboard-now.png)
+![Overview with local listeners and an in-box runner on test data](docs/img/dashboard-now.png)
 
 ## Start here
 
@@ -22,9 +22,9 @@ A pull request is waiting for a check. Open **Now** to see which jobs have the r
   job failed in the last hour.
 - **Flyout** (left click): the three numbers that matter, one row per repo, and every running job with its
   step, time so far and usual time. Click a job to see its output. Stop asks for confirmation in place.
-- **Dashboard** (in your browser, served on `127.0.0.1`): a one-hour timeline per runner, the queue, the
+- **Dashboard** (in your browser, served on `127.0.0.1`): a timeline with location, time and repository filters, the queue, the
   history, the runners, and a full terminal per job. The top bar shows how busy the PC is (CPU and memory),
-  and each runner shows what its own processes use.
+  and each local runner shows what its own processes use.
 - **Notifications**: only when a job fails or a run has waited more than 45 minutes.
 
 Everything shown is a fact read from GitHub or from the runner's own files. There are no estimates: progress
@@ -47,8 +47,8 @@ arrow); drag it onto the taskbar to keep it visible. The dashboard is at <http:/
 ## Requirements
 
 - Windows 10 or 11 with the WebView2 runtime (part of Windows 11; on Windows 10 it comes with Edge).
-- GitHub Actions self-hosted runners installed on the PC **for repositories** (see [limits](#limits)), or
-  use the demo above.
+- Local GitHub Actions runners, a repository to watch through GitHub discovery, or the demo above.
+  See [limits](#limits) for supported runners.
 - The [GitHub CLI](https://cli.github.com) logged in (`gh auth login`) with an account that can see each
   repo's Actions. An account that administers the repo is best: only then can Runwatch read the runners'
   labels, which it needs to recognise waiting jobs of workflows that use a custom `runs-on` label. Without
@@ -82,9 +82,9 @@ Runwatch finds Windows runner services, running listeners and scheduled tasks wh
 folders contain a runner. For other folders, set `roots` in the [configuration](docs/CONFIGURATION.md).
 List services controlled by another tool under `managed` to hide the start and stop buttons.
 
-Open **Fleet** to see the last 90 minutes by machine and repository. Select a runner to inspect
-its current step, recent jobs and signs of a stall. To include another PC or disposable Linux
-runners from Timon, [connect a peer](docs/CONFIGURATION.md#fleet-peers).
+Open **Overview** for one timeline across this PC, in-box runners and other self-hosted runners.
+Use **Runners → GitHub discovery** to [watch a repository](docs/CONFIGURATION.md#github-discovery).
+Select a runner to inspect its source or a bar to open the job. Remote assignments are read-only.
 
 ## Updating
 
@@ -107,7 +107,7 @@ copy before quitting and tick it again in the new one.
 
 | You want to | Do this |
 |---|---|
-| See what is running | Left-click the tray icon, or open the dashboard's **Now** tab |
+| See what is running | Left-click the tray icon, or open the dashboard's **Overview** tab |
 | Watch a job's output | Click the job (flyout: last lines; dashboard: full terminal with find and follow) |
 | See why things are slow | Dashboard, **Queue**: runs with jobs that have not started, oldest first |
 | Stop a run | **stop** on the job or the queue row, then confirm. See the note below. |
@@ -138,7 +138,8 @@ These are facts about GitHub and the runner, not things left undone:
   with a problem message instead of guessing which repos to ask about.
 - **Re-run needs the run to be finished.** GitHub refuses to re-run a job while its run still has jobs
   going; Runwatch shows GitHub's message.
-- **One PC.** It watches the runners of the machine it runs on.
+- **Remote monitoring is read-only.** GitHub supplies assignments and registrations for watched repositories.
+  Box names come from runner names or labels. Only this PC provides process data and live log files.
 - **Windows.** The core is portable Go, but service discovery, notifications and the tray are only built
   and tested on Windows.
 
@@ -157,8 +158,8 @@ icon gets a red underline, and the last known numbers stay on screen next to tha
 - Tokens come from `gh` (or `RUNWATCH_GITHUB_TOKEN`), stay in memory, and are never written to disk or to
   the log. An end-to-end test checks the log for the token.
 - Runwatch talks to the GitHub API and to nothing else. No telemetry.
-- It only reads the runners' folders. The one thing it changes on the PC is starting or stopping a runner
-  service when you ask, through Windows' own admin prompt.
+- Runner folders are read-only. Runwatch saves your repository selections in its settings and asks for
+  Windows admin approval when you start or stop a local service.
 - Any user on the PC can open the dashboard while Runwatch runs. Do not run it on a shared machine where
   that matters.
 

@@ -28,8 +28,16 @@ const (
 	ConclusionCancelled = "cancelled"
 )
 
-// Runner is one self-hosted runner installed on this machine.
+// Runner is a local listener or a read-only GitHub registration.
 type Runner struct {
+	ID     int64  `json:"id,omitempty"`
+	Remote bool   `json:"remote,omitempty"`
+	Box    string `json:"box,omitempty"`
+	OS     string `json:"os,omitempty"`
+	Stale  bool   `json:"stale,omitempty"`
+	Signal string `json:"signal,omitempty"`
+	Advice string `json:"advice,omitempty"`
+
 	Name    string `json:"name"`    // the name GitHub knows it by (.runner agentName)
 	Dir     string `json:"dir"`     // its install folder
 	Repo    string `json:"repo"`    // owner/repo it is registered to
@@ -72,6 +80,9 @@ type Step struct {
 
 // Job is one job of a workflow run, with the run's facts copied in.
 type Job struct {
+	RunnerID int64 `json:"runnerId,omitempty"`
+	Remote   bool  `json:"remote,omitempty"`
+
 	ID         int64     `json:"id"`
 	RunID      int64     `json:"runId"`
 	Repo       string    `json:"repo"`
@@ -175,6 +186,7 @@ type Summary struct {
 
 // Snapshot is everything the front ends draw.
 type Snapshot struct {
+	Watched []string  `json:"watched"`
 	At      time.Time `json:"at"`
 	Runners []Runner  `json:"runners"`
 	Active  []Job     `json:"active"` // queued and in progress, oldest queued first

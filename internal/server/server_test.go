@@ -355,3 +355,5 @@ func TestEventsStreamTheStateOnChange(t *testing.T) {
 		t.Fatalf("after changes busy = %d, want 8", got)
 	}
 }
+
+func (s *stub) WatchRepo(_ string, _ bool) error { return s.err }

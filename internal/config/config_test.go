@@ -8,17 +8,19 @@ import (
 	"time"
 )
 
-func TestFleetPorts(t *testing.T) {
+func TestWatchSettings(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv(EnvDataDir, dir)
-	for _, raw := range []string{`{"peers":{"second":7880}}`, `{"peers":{"This PC":7880}}`, `{"peers":{"bad":65536}}`} {
-		if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(raw), 0600); err != nil {
-			t.Fatal(err)
-		}
-		c, err := Load()
-		if (err == nil) != (c.Peers["second"] == 7880) {
-			t.Fatal(raw, err)
-		}
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = c.SaveWatch([]string{"example/app"}); err != nil {
+		t.Fatal(err)
+	}
+	c, err = Load()
+	if err != nil || len(c.Watched) != 1 || c.Watched[0] != "example/app" {
+		t.Fatal(c, err)
 	}
 }
 func TestLoadWritesDefaultsThenReadsEdits(t *testing.T) {
@@ -126,5 +128,30 @@ func TestDataDirDefault(t *testing.T) {
 	dir, err := DataDir()
 	if err != nil || filepath.Base(dir) != "Runwatch" {
 		t.Errorf("DataDir = %q, %v", dir, err)
+	}
+}
+
+func TestWatchRejectsBrokenSettings(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(EnvDataDir, dir)
+	c := Config{DataDir: dir}
+	if c.SaveWatch(nil) == nil {
+		t.Fatal("missing config")
+	}
+	name := filepath.Join(dir, "config.json")
+	for _, raw := range []string{"null", "invalid"} {
+		if err := os.WriteFile(name, []byte(raw), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if c.SaveWatch(nil) == nil {
+			t.Fatal("invalid config replaced")
+		}
+	}
+	raw := "{\"watched\":[" + strings.Repeat("\"example/app\",", 32) + "\"example/site\"]}"
+	if err := os.WriteFile(name, []byte(raw), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(); err == nil {
+		t.Fatal("unbounded list")
 	}
 }
