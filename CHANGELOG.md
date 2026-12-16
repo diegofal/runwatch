@@ -48,7 +48,8 @@ only record until then.
 ### See runners across machines and investigate quiet jobs
 
 **What.** Fleet groups runners by machine, filters by repository and shows recent jobs.
-Windows discovery also picks up listener processes and scheduled task working folders.
+Windows discovery also picks up listener processes and enabled scheduled task working folders.
+Pausing a scheduled task and stopping its listener removes it from the automatic inventory.
 
 **Why.** A runner started outside the service manager could be invisible during a long job.
 The timeline and activity hints help distinguish a quiet step from a lost connection.

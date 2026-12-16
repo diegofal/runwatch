@@ -28,6 +28,7 @@ $rows=@(
    }
  }
  foreach($t in Get-ScheduledTask){
+   if ($t.State -eq 'Disabled') { continue }
    foreach($a in $t.Actions){
      $d=$a.WorkingDirectory
      if($d -match '^[A-Za-z]:\\' -and [IO.File]::Exists([IO.Path]::Combine($d,'.runner'))){@{Dir=$d;PID=0}}
