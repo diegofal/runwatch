@@ -47,20 +47,19 @@ only record until then.
 
 ### See runners across machines and investigate quiet jobs
 
-**What.** Fleet groups runners by machine, filters by repository and shows recent jobs.
-Windows discovery also picks up listener processes and enabled scheduled task working folders.
-Pausing a scheduled task and stopping its listener removes it from the automatic inventory.
+**What.** Overview brings local listeners and watched GitHub repositories onto one timeline.
+Windows discovery includes listener processes and enabled scheduled tasks.
 
-**Why.** A runner started outside the service manager could be invisible during a long job.
-The timeline and activity hints help distinguish a quiet step from a lost connection.
+**Why.** A job can start and finish inside a disposable workspace between polls.
+The completed run list keeps those jobs in history.
 
-**Decisions.** Peer connections are opt-in and read-only in Fleet. A stale machine keeps
-its last reading and contributes no active capacity. Warnings leave interventions to the operator.
+**Decisions.** Only local runners have service controls and live logs. Stale registrations
+are excluded from current capacity. Warnings leave interventions to the operator.
 
-**Breaking.** No migration. Existing installations with service discovery enabled may see more runners.
-Set `services` to false and configure `roots` to use folder discovery alone.
+**Breaking.** The peer endpoints have been retired. Add repositories in GitHub discovery.
+Legacy Fleet links open Overview.
 
-**Links.** [Fleet setup](docs/CONFIGURATION.md#fleet-peers) and [signal rules](docs/ARCHITECTURE.md#fleet).
+**Links.** [Discovery](docs/CONFIGURATION.md#github-discovery) and [signal rules](docs/ARCHITECTURE.md#overview).
 
 ### The tray menu ends as the other tray apps on the PC do
 

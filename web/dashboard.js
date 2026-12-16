@@ -1,17 +1,21 @@
-// Runwatch — dashboard: Now / Queue / History / Runners and the job drawer.
+// Runwatch — dashboard: Overview / Queue / History / Runners and the job drawer.
 (function () {
   'use strict';
   const { $, esc, cls, t, clock, short, color } = RW;
   const F = RW.fmtDur, FS = RW.fmtShort;
-  const WIN = 3600e3, H2 = 2 * 3600e3;
-  const VIEWS = ['now', 'queue', 'history', 'runners', 'fleet'];
+  const H2 = 2 * 3600e3;
+  const VIEWS = ['now', 'queue', 'history', 'runners'];
   const n = v => (Number.isFinite(+v) ? +v : 0);
 
   let view = 'now', histFilter = 'all', confirm = null, jobOpen = null;
-  const repoOff = new Set();
-  const vis = x => !repoOff.has(x.repo);
+  let scope = '', expanded = '';
+  const folded = new Set();
+  const vis = x => !scope || scope.toLowerCase() === x.repo.toLowerCase();
+  const place = r => r.remote ? r.box ? 'box' : 'remote' : 'pc';
+  const belongs = (j, r) => j.repo === r.repo && (j.runnerId && r.id ? j.runnerId === r.id : j.runner === r.name);
   const S = () => RW.state;
   const jobAttr = j => 'data-open="' + esc(RW.jobKey(j)) + '"';
+  const readOnly = j => j.remote || S().active.some(x=>x.remote&&x.repo===j.repo&&x.runId===j.runId);
   const runAttr = (repo, runId) => 'data-repo="' + esc(repo) + '" data-id="' + esc(runId) + '"';
   const unfinished = (repo, runId) => S().active.filter(a => a.repo === repo && String(a.runId) === String(runId)).length;
   const plural = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');
@@ -34,7 +38,7 @@
     const tip = `Processors busy, averaged over the last ${Math.round(n(u.windowSec))} s, out of ${n(u.cores)}. "Runners" is the runner services and everything started under them. "Short-lived" is busy time of processes that started and ended between two readings (2 s apart): it cannot be given to a runner or to anything else.`;
     const mem = st.runners.reduce((a, r) => a + (r.usage ? n(r.usage.mem) : 0), 0);
     return `<div class="fact ${old ? 'old' : ''}" title="${esc(tip)}"><div class="k">CPU · ${n(u.cores)} cores</div><div class="v ${pct >= 90 ? 'wait' : ''}" data-testid="fact-cpu">${pct}<small>%${old}</small></div><div class="s" data-testid="fact-cpu-split">runners ${cores(u.runners)} · other ${cores(other)} · short-lived ${cores(u.unassigned)}</div></div>
-      <div class="fact ${old ? 'old' : ''}"><div class="k">Memory</div><div class="v" data-testid="fact-mem">${(n(u.memUsed) / 2 ** 30).toFixed(0)}<small> / ${(n(u.memTotal) / 2 ** 30).toFixed(0)} GB</small></div><div class="s">runners ${RW.fmtBytes(mem)}</div></div>`;
+      <div class="fact ${old ? 'old' : ''}"><div class="k">RAM · PC</div><div class="v" data-testid="fact-mem">${(n(u.memUsed) / 2 ** 30).toFixed(0)}<small> / ${(n(u.memTotal) / 2 ** 30).toFixed(0)} GB</small></div><div class="s">runners ${RW.fmtBytes(mem)}</div></div>`;
   }
 
   function renderTop() {
@@ -50,42 +54,46 @@
       <div class="fact"><div class="k">Waiting</div><div class="v ${waiting ? 'wait' : ''}" data-testid="fact-waiting">${waiting}</div><div class="s">jobs not started</div></div>
       <div class="fact"><div class="k">Oldest wait</div><div class="v" data-testid="fact-oldest">${waiting ? F(n(s.oldestWaitSec) + drift()) : '—'}</div><div class="s">${waiting && firstQ ? esc(short(firstQ.repo)) : '&nbsp;'}</div></div>
       <div class="fact"><div class="k">Failed · 1 h</div><div class="v ${n(s.failedHour) ? 'bad' : ''}" data-testid="fact-failed">${n(s.failedHour)}</div><div class="s">jobs</div></div>
-      <div class="fact"><div class="k">Cancelled runs · 2 h</div><div class="v">${FS(wasted)}</div><div class="s">${all > 0 ? Math.round(wasted / all * 100) + '% of runner time' : 'no runner time yet'}</div></div>${usageFacts(st)}`);
+      <div class="fact"><div class="k">Cancelled · 2 h</div><div class="v">${FS(wasted)}</div><div class="s">${all > 0 ? Math.round(wasted / all * 100) + '% of runner time' : 'no runner time yet'}</div></div>${usageFacts(st)}`);
     $('#nNow').textContent = busy; $('#nQueue').textContent = waiting; $('#nRun').textContent = total;
     $('#nHist').textContent = st.recent.length;
     $('#version').textContent = st.version ? 'version ' + st.version : '';
     $('#conn').textContent = (RW.connected ? 'live · ' : 'not connected · last ') + clock(t(st.at));
-    RW.setHTML($('#repoF'), RW.repos.map(r => `<button class="repoBtn ${repoOff.has(r) ? 'off' : ''}" data-a="repo" data-id="${esc(r)}" title="show or hide ${esc(r)}"><i style="background:${color(r)}"></i>${esc(r)}</button>`).join(''));
+    const repos = ['', ...new Map([...RW.repos, ...(scope ? [scope] : [])].map(x=>[x.toLowerCase(),x])).values()];
+    RW.setHTML($('#repoF'), repos.map(r => '<button class="repoBtn" aria-pressed="'+(r===scope)+'" data-a="repo" data-id="'+esc(r)+'" title="'+esc(r || 'All repos')+'"><i style="background:'+color(r)+'"></i>'+esc(r || 'All repos')+'</button>').join(''));
+    RW.setHTML($('#repoScope'),repos.map(r=>'<option value="'+esc(r)+'">'+esc(r || 'All repos')+'</option>').join(''));
+    $('#repoScope').value=scope;
   }
 
   // ---------- NOW ----------
   function liveJob(r) {
-    const j = S().active.find(a => a.status === 'in_progress' && a.runner === r.name);
+    const j = S().active.find(a => a.status === 'in_progress' && belongs(a,r));
     if (j) return j;
     // GitHub has not reported it yet; the runner's own files say it is busy.
     if (r.busy && r.jobName) return { partial: true, id: r.jobId, repo: r.repo, name: r.jobName, startedAt: r.jobStarted, runner: r.name, status: 'in_progress', usualSec: 0, steps: [] };
     return null;
   }
-  function slots(repo) {
-    return S().runners.filter(r => r.repo === repo).map(r => `<span class="slot ${r.busy ? 'busy' : r.state === 'stopped' ? 'off' : r.state === 'unknown' ? 'unk' : ''}" title="${esc(r.name)} · ${r.busy ? 'busy' : r.state === 'running' ? 'idle' : esc(r.state)}"></span>`).join('');
+  function slots(repo,rows) {
+    return rows.filter(r => r.repo === repo && !r.stale).map(r => `<span class="slot ${r.busy ? 'busy' : r.state === 'stopped' ? 'off' : r.state === 'unknown' ? 'unk' : ''}" title="${esc(r.name)} · ${r.busy ? 'busy' : r.state === 'running' ? 'idle' : esc(r.state)}"></span>`).join('');
   }
   function renderNow() {
-    const st = S(), now = RW.now(), t0 = now - WIN;
+    const minutes = Number($('#range').value), WIN = minutes * 60000;
+    const st = S(), now = RW.now(), t0 = now - WIN, where = $('#where').value;
+    const rows = st.runners.filter(r => vis(r) && (!where || place(r) === where));
     const x = ms => Math.min(100, Math.max(0, (ms - t0) / WIN * 100));
-    const waitingFor = {};
-    st.summary.repos.forEach(r => { waitingFor[r.repo] = n(r.waiting); });
-    const lanes = st.runners.filter(vis).map(r => {
-      const segs = st.recent.filter(j => j.runner === r.name && j.repo === r.repo && RW.started(j) && t(j.finishedAt) > t0).map(j => {
+    const lane = r => {
+      const segs = st.recent.filter(j => belongs(j,r) && RW.started(j) && t(j.finishedAt) > t0).map(j => {
         const l = x(t(j.startedAt)), w = Math.max(0, x(t(j.finishedAt)) - l), res = RW.result(j);
         return `<div class="seg ${cls(res)} ${w > 7 ? '' : 'thin'}" style="left:${l.toFixed(3)}%;width:${w.toFixed(3)}%" ${jobAttr(j)} title="${esc(j.name)} · ${esc(res)} · ${F(RW.ran(j))}">${w > 7 ? esc(j.name) : ''}</div>`;
       }).join('');
-      const j = liveJob(r);
+      const j = r.stale ? null : liveJob(r);
       let live = '', cur;
       if (j) {
         const el = RW.ran(j), usual = n(j.usualSec), over = usual > 0 && el > usual, p = RW.stepPos(j);
         const l = x(t(j.startedAt)), open = j.id ? jobAttr(j) : '';
         live = `<div class="seg live ${100 - l > 7 ? '' : 'thin'}" style="left:${l.toFixed(3)}%;width:${(100 - l).toFixed(3)}%" ${open}>${100 - l > 7 ? esc(j.name) : ''}</div>`;
         const bits = [];
+        if(r.signal) bits.push(esc(r.signal));
         if (p.n) bits.push(`${p.k}/${p.n} ${esc(p.name)}`);
         bits.push(usual > 0 ? 'usual ' + FS(usual) : 'usual —');
         if (j.branch) bits.push(esc(j.branch));
@@ -94,26 +102,32 @@
           <div class="b">${bits.join(' · ')}</div>
           <div class="pbar ${over ? 'over' : ''}"><i style="width:${usual > 0 ? Math.min(100, el / usual * 100).toFixed(1) : 0}%"></i></div></div>`;
       } else {
-        const txt = r.state === 'stopped' ? 'service stopped' : r.state === 'unknown' ? 'idle · service state unknown'
-          : waitingFor[r.repo] ? 'idle' : 'idle — nothing waiting for ' + esc(short(r.repo));
+        const txt = r.stale ? 'Last seen · stale' : r.state === 'stopped' ? 'Offline' : r.busy ? 'Busy' : r.state === 'unknown' ? 'Unknown' : 'Idle';
         cur = `<div class="cur" data-testid="lane-current"><div class="b ${r.state === 'stopped' ? 'bad' : ''}">${txt}</div>${r.problem ? `<div class="b bad" title="${esc(r.problem)}">${esc(r.problem)}</div>` : ''}</div>`;
       }
       const dot = r.state === 'stopped' ? 'var(--bad)' : j ? 'var(--run)' : r.state === 'running' ? 'var(--ok)' : 'var(--faint)';
-      return `<div class="lane" data-testid="lane" data-runner="${esc(r.name)}"><div class="who"><span class="n"><i style="background:${dot}"></i>${esc(r.name)}</span><span class="r" title="${esc(r.repo)}">${esc(r.repo)}</span>${r.usage ? `<span class="u" data-testid="lane-usage" title="what this runner's processes use now">${usageText(r)}</span>` : ''}</div>
-        <div class="track">${segs}${live}<div class="nowline"></div></div>${cur}</div>`;
+      const key = r.repo + ':' + r.name, open = expanded === key;
+      return '<div class="lane '+(r.signal?'quiet':'')+'" data-testid="lane" data-runner="'+esc(r.name)+'"><button class="who" data-a="inspect" data-id="'+esc(key)+'" aria-expanded="'+open+'" title="'+esc(r.name)+'"><span class="n"><i style="background:'+(r.stale?'var(--faint)':dot)+'"></i><b>'+esc(r.box ? r.name.replace(/^timon-.*-linux-/,'linux-') : r.name)+'</b></span><span class="r" style="color:'+color(r.repo)+'">'+esc(r.repo)+'</span><span class="u" data-testid="lane-usage">'+(r.remote ? esc(r.box ? 'Box · '+r.box : 'GitHub · '+(r.os || 'job')) : r.usage ? usageText(r) : r.service ? 'Service' : 'Listener')+'</span></button>'+
+        '<div class="track">'+segs+live+'<div class="nowline"></div></div>'+cur+'</div>'+
+        (open ? '<div class="inspect"><strong>'+esc(r.name)+'</strong> · '+esc(r.repo)+(r.box?' · Box label '+esc(r.box):'')+'<p>'+esc(r.advice || (r.stale?'Last known registration. Excluded from capacity.':r.remote?'Read only · GitHub provides job status. Local usage and live output are unavailable.':r.service || r.dir))+'</p>'+(j?.id?'<button class="btn go" '+jobAttr(j)+'>Open job</button>':'')+'</div>' : '');
+    };
+    const lanes = [['pc','This PC'],['box','In-box runners'],['remote','Other self-hosted runners']].map(([id,title])=>{
+      const group = rows.filter(r=>place(r)===id);
+      if(!group.length)return '';
+      const live=group.filter(r=>!r.stale && r.state!=='stopped'), show=!folded.has(id);
+      return '<button class="location" data-a="fold" data-id="'+id+'" aria-expanded="'+show+'"><span>'+(show?'⌄':'›')+' &nbsp;'+title+'</span><small>'+live.filter(r=>r.busy).length+' / '+live.length+' busy</small></button>'+(show?group.map(lane).join(''):'');
     }).join('');
-    const ticks = [60, 50, 40, 30, 20, 10, 0].map((m, i) => `<span style="left:${(i / 6 * 100).toFixed(2)}%">${m ? '−' + m + 'm' : 'now'}</span>`).join('');
-    const press = st.summary.repos.filter(vis).map(r => `<div class="pr"><div class="l"><span class="nm" style="color:${color(r.repo)}" title="${esc(r.repo)}">${esc(r.repo)}</span>
+    const ticks = Array.from({length:7},(_,i)=>'<span style="left:'+i*100/6+'%">'+(i===6?'Now':'−'+minutes*(6-i)/6+'m')+'</span>').join('');
+    const press = st.summary.repos.filter(r=>vis(r)&&(!where||rows.some(x=>x.repo===r.repo))).map(r => `<div class="pr"><div class="l"><span class="nm" style="color:${color(r.repo)}" title="${esc(r.repo)}">${esc(r.repo)}</span>
       <span class="q">${n(r.waiting) ? `<b>${n(r.waiting)} waiting</b> · oldest ${F(n(r.oldestWaitSec) + drift())} · ` : 'nothing waiting · '}${n(r.busy)}/${n(r.runners)} busy</span></div>
-      <div class="slots">${slots(r.repo)}</div></div>`).join('');
+      <div class="slots">${slots(r.repo,rows)}</div></div>`).join('');
     const ICON = { failed: '✕', cancelled: '■', rerun: '↻', queued: '＋', finished: '✓', service: '⏻' };
     const evs = st.events.filter(e => !e.repo || vis(e)).slice(0, 14).map(e => {
       const open = e.repo && e.jobId ? `data-open="${esc(e.repo + ':' + e.jobId)}"` : '';
       return `<div class="ev" ${open}><span class="t">${clock(t(e.at))}</span><span class="${cls(e.kind)}">${ICON[e.kind] || '·'}</span><span>${esc(e.text)}</span></div>`;
     }).join('');
-    RW.setHTML($('#v-now'), `<h2>Now</h2><p class="sub">Each row is a runner. The bars are the jobs it ran in the last hour, and the right column is what it's running now. Click any bar to open the job.</p>
-      <div class="yard"><div class="yhead"><span>runner</span><div class="ticks">${ticks}</div><span>running now</span></div>${lanes || '<div class="empty">No runners to show.</div>'}</div>
-      <div class="legend"><span><i class="run"></i>running</span><span><i class="ok"></i>passed</span><span><i class="bad"></i>failed</span><span><i class="can"></i>cancelled</span><span class="r">progress bar = time so far ÷ usual time (median of past runs of the job)</span></div>
+    RW.setHTML($('#overview'), `<div class="yard"><div class="yhead"><span>runner</span><div class="ticks">${ticks}</div><span>running now</span></div>${lanes || '<div class="empty">No runners to show.</div>'}</div>
+      <div class="legend"><span><i class="run"></i>running</span><span><i class="ok"></i>passed</span><span><i class="bad"></i>failed</span><span><i class="can"></i>cancelled</span><span><i class="quiet"></i>quiet</span></div>
       <div class="grid2"><div class="card"><h3>Waiting per repo</h3><div class="press">${press || '<div class="empty">No repos to show.</div>'}</div></div><div class="card"><h3>What happened</h3>${evs || '<div class="empty">Nothing yet.</div>'}</div></div>`);
   }
 
@@ -144,7 +158,7 @@
         <td><span class="rp" style="color:${color(j0.repo)}" title="${esc(j0.repo)}">${esc(short(j0.repo))}</span></td>
         <td><span class="br" title="${esc(j0.title || j0.branch || '')}">${esc(j0.branch || '—')}</span><div class="meta">#${esc(j0.runId)}${j0.event ? ' · ' + esc(j0.event) : ''}${j0.actor ? ' · ' + esc(j0.actor) : ''}${j0.workflow ? ' · ' + esc(j0.workflow) : ''}</div></td>
         <td class="jobs">${run.wr.length ? `<span class="pill r">${run.wr.length} running</span>` : ''}<span class="pill q">${run.wq.length} waiting</span><br>${run.wq.slice(0, 6).map(j => `<span ${jobAttr(j)}>${esc(j.name)}</span>`).join(' · ')}${run.wq.length > 6 ? ` · +${run.wq.length - 6}` : ''}</td>
-        <td><div class="inl">${stopCell(j0.repo, j0.runId)}</div></td></tr>`;
+        <td><div class="inl">${run.jobs.some(j => j.remote) ? 'Read only' : stopCell(j0.repo, j0.runId)}</div></td></tr>`;
     }).join('');
     const tiles = st.summary.repos.filter(vis).map(r => `<div class="tile"><div class="k" style="color:${color(r.repo)}">${esc(r.repo)}</div><div class="v">${n(r.waiting)}<small> waiting · ${n(r.busy)}/${n(r.runners)} busy</small></div><div class="s">${n(r.waiting) ? 'oldest ' + F(n(r.oldestWaitSec) + drift()) : 'nothing waiting'}</div></div>`).join('');
     RW.setHTML($('#v-queue'), `<h2>Queue</h2><p class="sub">Runs with jobs that haven't started, oldest first. Waits turn amber after 15 min and red after 45 min. A runner only takes jobs from its own repo, so the queue is shared only within a repo. Stopping cancels the whole run: GitHub cannot cancel one job.</p>
@@ -170,7 +184,7 @@
         <td class="m">${esc(j.runner || '—')}</td>
         <td class="num"><span class="wbar" style="width:${(w / mxW * 60).toFixed(1)}px"></span> ${FS(w)}</td><td class="num">${ran ? `<span class="rbar" style="width:${(r / mxR * 60).toFixed(1)}px"></span> ${FS(r)}` : '—'}</td>
         <td class="res ${cls(res)}">${esc(res)}${!ran ? ' <small>(never started)</small>' : ''}</td>
-        <td>${j.conclusion !== 'success' ? `<div class="inl">${RW.msg(key)}<button class="btn go" data-a="rerun" data-testid="rerun-job" data-repo="${esc(j.repo)}" data-id="${esc(j.id)}" title="re-run this job" ${RW.pending(key) ? 'disabled' : ''}>↻</button></div>` : ''}</td></tr>`;
+        <td>${!j.remote && j.conclusion !== 'success' ? `<div class="inl">${RW.msg(key)}<button class="btn go" data-a="rerun" data-testid="rerun-job" data-repo="${esc(j.repo)}" data-id="${esc(j.id)}" title="re-run this job" ${RW.pending(key) ? 'disabled' : ''}>↻</button></div>` : ''}</td></tr>`;
     }).join('');
     RW.setHTML($('#v-history'), `<h2>History</h2><p class="sub">Finished jobs. "Waited" is the time from queued to picked up by a runner. "Ran" is the time on the runner.</p>
       <div class="tiles">
@@ -205,10 +219,11 @@
     const st = S(), now = RW.now(), from = now - H2;
     const cards = st.runners.filter(vis).map(r => {
       const j = liveJob(r);
-      const mine = st.recent.filter(x => x.runner === r.name && x.repo === r.repo && RW.started(x) && t(x.finishedAt) > from);
+      const mine = st.recent.filter(x => belongs(x,r) && RW.started(x) && t(x.finishedAt) > from);
       let busyMs = mine.reduce((a, x) => a + Math.max(0, Math.min(t(x.finishedAt), now) - Math.max(t(x.startedAt), from)), 0);
       if (j && t(j.startedAt)) busyMs += Math.max(0, now - Math.max(t(j.startedAt), from));
-      const state = r.state === 'stopped' ? ['off', 'stopped'] : j || r.busy ? ['busy', 'busy'] : r.state === 'running' ? ['on', 'idle'] : ['unk', 'unknown'];
+      const state = r.stale ? ['unk','stale'] : r.state === 'stopped' ? ['off', 'stopped'] : j || r.busy ? ['busy', 'busy'] : r.state === 'running' ? ['on', 'idle'] : ['unk', 'unknown'];
+      if (r.remote) return '<div class="rc" data-testid="runner-card"><div class="h"><b>'+esc(r.name)+'</b><span class="st '+state[0]+'">'+state[1]+'</span></div><div class="kv"><span>Repository</span><span>'+esc(r.repo)+'</span><span>GitHub</span><span>Read only · '+esc(r.os || 'job')+'</span><span>Labels</span><span>'+esc((r.labels||[]).join(', ')||'Unavailable')+'</span></div></div>';
       const measuring = !n(r.diagBytes) && !n(r.workBytes);
       return `<div class="rc" data-testid="runner-card" data-runner="${esc(r.name)}"><div class="h"><b>${esc(r.name)}</b><span class="rp" style="color:${color(r.repo)}" title="${esc(r.repo)}">${esc(r.repo)}</span><span class="st ${state[0]}">${state[1]}</span></div>
         <div class="kv"><span>Now</span><span>${j ? esc(j.name) + ' · ' + FS(RW.ran(j)) : '—'}</span>
@@ -220,9 +235,21 @@
         ${r.problem ? `<div class="prob">${esc(r.problem)}</div>` : ''}
         <div class="acts">${serviceActs(r, j)}</div></div>`;
     }).join('');
-    RW.setHTML($('#v-runners'), `<h2>Runners</h2><p class="sub">The GitHub Actions runners on this PC. Logs and checkouts grow over time, so their size is shown here.</p>
-      <div class="rgrid">${cards || '<div class="empty">No runners to show.</div>'}</div>`);
+    RW.setHTML($('#runnerCards'),cards || '<div class="empty">No runners to show.</div>');
+    const watched=st.watched||[];
+    const candidates=[...new Map([...RW.repos,...watched].map(repo=>[repo.toLowerCase(),repo])).values()];
+    RW.setHTML($('#watchList'), RW.msg('watch') + candidates.map(repo=>
+      '<label><input type="checkbox" '+(RW.pending("watch")?"disabled":"")+' data-watch="'+esc(repo)+'" '+(watched.includes(repo)?'checked':'')+'>'+esc(repo)+'</label>').join(''));
   }
+  async function watch(repo,add){
+    if(await RW.run('watch',()=>RW.post('/api/watch',{repo,action:add?'add':'remove'}),'Monitoring updated')) $('#watchForm').reset();
+    $('#watchList').__html=null;
+    render(true);
+  }
+  $('#watchForm').onsubmit=e=>{e.preventDefault();watch(e.target.elements[0].value,true)};
+  $('#watchList').onchange=e=>watch(e.target.dataset.watch,e.target.checked);
+  $('#repoScope').onchange=e=>{scope=e.target.value;render(true)};
+  $('#range').onchange=$('#where').onchange=()=>{folded.clear();render(true)};
 
   // ---------- DRAWER ----------
   const MAXDOM = 6000;
@@ -364,11 +391,11 @@
     RW.setHTML($('#dhead'), `<div><h3>${esc(j.name)} <span class="stat ${cls(res)}" data-testid="job-status">${esc(String(res).replace('_', ' '))}</span></h3>
         <div class="meta">${meta}</div>${j.title ? `<div class="meta">${esc(j.title)}</div>` : ''}</div>
       <div class="dacts">
-        ${runLive ? (confirm === kRun
+        ${!readOnly(j) && runLive ? (confirm === kRun
           ? `<span class="confirm">Stop run #${esc(j.runId)}? It cancels its ${plural(left, 'unfinished job')}.</span><button class="btn stop" data-a="yes" data-testid="drawer-confirm-stop" ${runAttr(j.repo, j.runId)}>Stop run</button><button class="btn" data-a="no">Keep</button>`
           : `<button class="btn stop" data-a="stop" data-testid="drawer-stop" ${runAttr(j.repo, j.runId)} ${dis(kRun)}>■ stop run</button>`) : ''}${RW.msg(kRun)}
-        ${!live ? `<button class="btn go" data-a="rerun" data-testid="drawer-rerun" data-repo="${esc(j.repo)}" data-id="${esc(j.id)}" ${dis(kJob)}>↻ re-run this job</button>${RW.msg(kJob)}` : ''}
-        ${!runLive && anyBad ? `<button class="btn go" data-a="rerunFailed" data-testid="drawer-rerun-failed" ${runAttr(j.repo, j.runId)} ${dis(kFail)}>↻ re-run failed jobs</button>${RW.msg(kFail)}` : ''}
+        ${!j.remote && !live ? `<button class="btn go" data-a="rerun" data-testid="drawer-rerun" data-repo="${esc(j.repo)}" data-id="${esc(j.id)}" ${dis(kJob)}>↻ re-run this job</button>${RW.msg(kJob)}` : ''}
+        ${!j.remote && !runLive && !S().recent.some(x=>x.remote&&x.repo===j.repo&&x.runId===j.runId) && anyBad ? `<button class="btn go" data-a="rerunFailed" data-testid="drawer-rerun-failed" ${runAttr(j.repo, j.runId)} ${dis(kFail)}>↻ re-run failed jobs</button>${RW.msg(kFail)}` : ''}
         <button class="btn" data-a="copy">copy log</button>${RW.msg('copy')}
         ${url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">open on GitHub ↗</a>` : ''}${closeBtn}</div>`);
     const waited = RW.waited(j), ran = RW.started(j), p = RW.stepPos(j), usual = n(j.usualSec);
@@ -390,7 +417,7 @@
   }
 
   // ---------- wiring ----------
-  const RENDER = { now: renderNow, queue: renderQueue, history: renderHistory, runners: renderRunners, fleet: RW.fleet.render };
+  const RENDER = { now: renderNow, queue: renderQueue, history: renderHistory, runners: renderRunners };
   function render(force) {
     if (!S()) return;
     if (RW.mouseDown && !force) return;
@@ -402,12 +429,13 @@
   }
   function setView(v) {
     view = v;
-    if (v !== 'fleet') RW.fleet.leave();
     document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
     VIEWS.forEach(k => {
       const el = $('#v-' + k);
       el.classList.toggle('hide', k !== v);
-      if (k !== v) { el.innerHTML = ''; el.__html = null; } // nothing stale stays behind a hidden tab
+      if (k !== v) {
+        const target=k==='now'?$('#overview'):k==='runners'?$('#runnerCards'):el;
+        target.innerHTML = ''; target.__html = null; } // nothing stale stays behind a hidden tab
     });
     render(true);
   }
@@ -422,8 +450,8 @@
     }
     if (jobOpen) closeJob();
     if (h === 'fleet' || h.startsWith('fleet=')) {
-      RW.fleet.filter(new URLSearchParams(h).get('fleet') || '');
-      setView('fleet');
+      scope=new URLSearchParams(h).get('fleet') || '';
+      setView('now');
       return;
     }
     setView(VIEWS.includes(h) ? h : 'now');
@@ -444,7 +472,9 @@
         case 'rerunFailed': RW.run('rerunf:' + d.repo + '#' + d.id, () => RW.post('/api/rerun-failed', { repo: d.repo, runId: +d.id }), 're-run requested'); break;
         case 'svcAsk': confirm = 'svc:' + d.id + ':' + d.k; break;
         case 'svc': confirm = null; RW.run('svc:' + d.id, () => RW.post('/api/service', { runner: d.id, action: d.k }), d.k + ' requested'); break;
-        case 'repo': if (repoOff.has(d.id)) repoOff.delete(d.id); else repoOff.add(d.id); break;
+        case 'repo': scope=scope===d.id?'':d.id; folded.clear(); break;
+        case 'inspect': expanded=expanded===d.id?'':d.id;break;
+        case 'fold': folded.has(d.id)?folded.delete(d.id):folded.add(d.id);break;
         case 'filter': histFilter = d.id; break;
         case 'copy': copyLog(); break;
         default: return;

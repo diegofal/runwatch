@@ -22,8 +22,7 @@ type GitHub interface {
 	Runs(ctx context.Context, repo, status string, limit int) ([]domain.Run, error)
 	Jobs(ctx context.Context, repo string, run domain.Run) ([]domain.Job, error)
 	JobLog(ctx context.Context, repo string, jobID int64) (string, error)
-	// RunnerLabels gives the labels of a repo's runners, by runner name.
-	RunnerLabels(ctx context.Context, repo string) (map[string][]string, error)
+	Registrations(ctx context.Context, repo string) (map[string]domain.Runner, error)
 	CancelRun(ctx context.Context, repo string, runID int64) error
 	RerunJob(ctx context.Context, repo string, jobID int64) error
 	RerunFailed(ctx context.Context, repo string, runID int64) error
@@ -55,9 +54,11 @@ type Notifier interface {
 
 // Options are the core's collaborators and settings.
 type Options struct {
-	GitHub  GitHub
-	Machine Machine
-	History History
+	Watched   []string
+	SaveWatch func([]string) error
+	GitHub    GitHub
+	Machine   Machine
+	History   History
 	// NewTail follows the job of plan started at since in a runner folder.
 	NewTail  func(dir, plan string, since time.Time) LogTail
 	Notifier Notifier // nil = no notifications
@@ -123,6 +124,8 @@ type Watcher struct {
 }
 
 type repoState struct {
+	inventory  map[string]domain.Runner
+	completed  map[int64]time.Time
 	runs       map[int64]*runState
 	problem    *domain.Problem
 	backfilled bool
@@ -378,11 +381,12 @@ func (w *Watcher) rebuildLocked() {
 	}
 
 	w.snap = domain.Snapshot{
-		At: now, Runners: runners, Active: active, Recent: recent, Problems: problems,
+		Watched: w.o.Watched, At: now, Runners: runners, Active: active, Recent: recent, Problems: problems,
 		Events:  append([]domain.Event{}, w.events...),
 		Summary: domain.Summarize(runners, active, recent, now),
 		Usage:   w.usage,
 	}
+	domain.Diagnose(&w.snap)
 	w.notifyLocked()
 	for ch := range w.subs {
 		select {
@@ -405,11 +409,12 @@ func (w *Watcher) shownRunnersLocked(active []domain.Job) []domain.Runner {
 			r.Usage = &u
 		}
 		for _, j := range active {
-			if j.Status == domain.StatusInProgress && j.Runner == r.Name {
+			if j.Status == domain.StatusInProgress && domain.Matches(*r, j) {
 				r.JobID = j.ID
 			}
 		}
 	}
+	runners = append(runners, w.remoteLocked(active)...)
 	return runners
 }
 
@@ -439,7 +444,7 @@ func (w *Watcher) activeLocked(usual func(*domain.Job)) ([]domain.Job, []domain.
 		}
 		for _, run := range rs.runs {
 			for _, j := range run.jobs {
-				if j.Status != domain.StatusCompleted && domain.Ours(j, w.runners) {
+				if j.Status != domain.StatusCompleted && ((j.Remote && w.watching(name)) || domain.Ours(j, w.runners)) {
 					usual(&j)
 					active = append(active, j)
 				}

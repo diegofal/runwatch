@@ -21,7 +21,7 @@ The data folder is `%APPDATA%\Runwatch` (set `RUNWATCH_DATA_DIR` to use another 
   "roots": [],
   "addr": "127.0.0.1:7878",
   "managed": {},
-  "peers": {},
+  "watched": [],
   "services": true,
   "notifications": true
 }
@@ -33,35 +33,27 @@ The data folder is `%APPDATA%\Runwatch` (set `RUNWATCH_DATA_DIR` to use another 
 | `addr` | `127.0.0.1:7878` | Where the dashboard is served. Only loopback addresses are accepted; anything else stops the start with an error. |
 | `managed` | `{}` | Runners whose service Runwatch must not start or stop. Maps a pattern over the runner's **folder name** to the reason shown in place of the buttons. Example: `{"billing-*": "Use scripts\\ci-runners.cmd in the billing repo."}`. The pattern is a glob (`*`, `?`). These runners are still watched, and their runs can still be stopped and re-run. |
 | `services` | `true` | Discover Windows services, listener processes and enabled scheduled task working folders. With `false`, only `roots` are searched and no service can be started or stopped. |
-| `peers` | `{}` | Up to 32 named local ports for the [Fleet tab](#fleet-peers). |
+| `watched` | [] | Up to 32 repositories for [GitHub discovery](#github-discovery). |
 | `notifications` | `true` | Desktop notifications for a failed job and for a run waiting more than 45 minutes. |
 | `githubApi` | (absent) | API base URL for GitHub Enterprise Server, e.g. `https://ghe.example.com/api/v3`. Absent means `https://api.github.com`. With an Enterprise Server also set `RUNWATCH_GITHUB_TOKEN`: the automatic lookup through `gh` asks for github.com accounts only. |
 
 A `config.json` that is not valid JSON stops the start with an error that names the file. It never silently
 falls back to the defaults.
 
-## Fleet peers
+## GitHub discovery
 
-Add only the sources you use to `config.json`, preserving your other settings, then restart Runwatch.
+Open **Runners → GitHub discovery**. Enter a repository such as **example/app**, or tick
+a repository already visible on this PC. The choice takes effect immediately and survives
+a restart. Unticking stops remote monitoring while keeping local listeners and history.
+Demo settings last only for the session.
 
-```json
-{
-  "peers": { "Timon": 4300, "Second PC": 7880 }
-}
-```
+GitHub CLI needs Actions read access for jobs and repository administration read access
+to list registered runners. If only jobs are readable, Runwatch can identify assignments
+from self-hosted labels or the box naming convention. Idle remote capacity stays unknown.
+Remote CPU, memory and live log files are unavailable. Open completed jobs for GitHub logs.
 
-- **Timon** uses the local cockpit hub port. Change 4300 if the hub listens elsewhere.
-  The hub supplies current states for its disposable Linux runners. Timon's Machines view
-  reads this PC's Runwatch dashboard on port 7878 for repository counts.
-- **Second PC** uses an SSH tunnel to a second copy of Runwatch. On this PC, keep
-  `ssh -N -L 127.0.0.1:7880:127.0.0.1:7878 user@host` running. Use a trusted machine and
-  account. The forwarded port reaches the full remote dashboard, including its controls.
-  Keep the tunnel bound to loopback and close it when done.
-
-Fleet requests only `GET /api/fleet/local` on each local port. This includes repository,
-runner, job and step names, timing, results and health hints. It excludes raw logs, local
-folders and credentials. Peers never relay their own peers. An unavailable peer shows its last
-reading as stale and contributes no current counts. Keep both clocks within a minute of each other.
+Old peer ports are ignored and removed the next time you save a selection. Add repositories
+once in the dashboard. No running cockpit or port forwarding is required.
 
 ## Environment variables
 

@@ -114,6 +114,9 @@ func (w *Watcher) JobLog(ctx context.Context, repo string, jobID int64, from int
 func (w *Watcher) liveChunk(job domain.Job, from int) LogChunk {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if job.Remote {
+		return LogChunk{Lines: []domain.LogLine{}, Source: "none", Note: "GitHub publishes the log after this job finishes."}
+	}
 	l := w.live[job.Runner]
 	if l == nil {
 		return LogChunk{Lines: []domain.LogLine{}, Source: "live", Note: "Live output is only available for jobs running on this PC's runners."}

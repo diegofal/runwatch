@@ -34,8 +34,8 @@ const DefaultAddr = "127.0.0.1:7878"
 type Config struct {
 	// Roots are folders that hold runner folders, searched in addition to
 	// the runners installed as Windows services.
-	Roots []string       `json:"roots"`
-	Peers map[string]int `json:"peers,omitempty"`
+	Roots   []string `json:"roots"`
+	Watched []string `json:"watched,omitempty"`
 	// Addr is the address the dashboard listens on. Only loopback is accepted.
 	Addr string `json:"addr"`
 	// GitHubAPI is the API base URL; empty means https://api.github.com.
@@ -105,13 +105,8 @@ func Load() (Config, error) {
 	if c.Addr == "" {
 		c.Addr = DefaultAddr
 	}
-	if len(c.Peers) > 32 {
-		return c, errors.New("at most 32 fleet peers")
-	}
-	for name, port := range c.Peers {
-		if strings.TrimSpace(name) == "" || strings.EqualFold(name, "This PC") || port < 1 || port > 65535 {
-			return c, errors.New("fleet peers need a unique machine name and local port")
-		}
+	if len(c.Watched) > 32 {
+		return c, errors.New("at most 32 watched repositories")
 	}
 	return c, nil
 }
@@ -145,4 +140,37 @@ func (c *Config) applyEnv() error {
 		c.Poll = time.Duration(ms) * time.Millisecond
 	}
 	return nil
+}
+
+// SaveWatch changes only the selection, preserving unrelated settings on disk.
+func (c Config) SaveWatch(repos []string) error {
+	name := filepath.Join(c.DataDir, "config.json")
+	b, err := os.ReadFile(name)
+	if err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err = json.Unmarshal(b, &raw); err != nil || raw == nil {
+		return errors.New("cannot update invalid config.json")
+	}
+	delete(raw, "peers")
+	raw["watched"], _ = json.Marshal(repos)
+	b, err = json.MarshalIndent(raw, "", "  ")
+	if err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(c.DataDir, ".watch-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name()) //nolint:errcheck // renamed on success
+	_, err = f.Write(b)
+	closeErr := f.Close()
+	if err != nil {
+		return err
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	return os.Rename(f.Name(), name)
 }

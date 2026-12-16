@@ -13,7 +13,9 @@ func TestFleetSignals(t *testing.T) {
 	s := Snapshot{At: now, Runners: []Runner{r}, Active: []Job{j}, Usage: &Usage{At: now}}
 	check := func(want string) {
 		t.Helper()
-		v := ProjectFleet(s)
+		v := s
+		v.Runners = append([]Runner{}, s.Runners...)
+		Diagnose(&v)
 		if len(v.Runners) != 1 || v.Runners[0].Signal != want {
 			t.Fatalf("want %s: %+v", want, v)
 		}
@@ -38,7 +40,8 @@ func TestFleetSignals(t *testing.T) {
 	s.Recent[0].Repo = "example/other"
 	check("")
 	s.Problems = []Problem{{Text: "sensitive error"}}
-	if v := ProjectFleet(s); !v.Degraded || strings.Contains(v.Runners[0].Signal, "sensitive") {
-		t.Fatal(v)
+	Diagnose(&s)
+	if strings.Contains(s.Runners[0].Signal, "sensitive") {
+		t.Fatal(s)
 	}
 }

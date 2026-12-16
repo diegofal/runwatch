@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -127,12 +128,12 @@ func TestTheDashboardInABrowser(t *testing.T) {
 	b.text(`[data-testid="lane"][data-runner="app-1"]`, "unit")
 
 	a.world.NextStep(unit)
-	b.click(hook("nav-fleet"))
-	b.text("#v-fleet", "app-1")
-	b.text("#v-fleet", "Run tests")
-	b.run("filter fleet by repository", chromedp.Navigate(a.url+"/#fleet=example%2Fapp"))
-	b.text("#v-fleet", "example/app")
-	b.click(hook("nav-now"))
+	b.text(hook("nav-now"), "OVERVIEW")
+	b.text("#v-now", "app-1")
+	b.text("#v-now", "Run tests")
+	b.run("filter overview by repository", chromedp.Navigate(a.url+"/#fleet=example%2Fapp"))
+	b.text("#v-now", "example/app")
+	b.run("show all repositories", chromedp.Click(`[data-a="repo"][data-id=""]`, chromedp.ByQuery))
 
 	// The running job: steps and a terminal that grows while it runs.
 	b.click(`[data-testid="lane"][data-runner="app-1"] ` + hook("lane-current"))
@@ -198,15 +199,15 @@ func TestTheDashboardInABrowser(t *testing.T) {
 // TestTheFlyoutInABrowser drives the tray's flyout page at the size of its
 // window: numbers, a running job's mini terminal, stop with confirmation,
 // and re-running a failed job.
-func TestFleetPhone(t *testing.T) {
+func TestOverviewPhone(t *testing.T) {
 	a := start(t)
 	b := openBrowser(t, 390, 844)
-	b.run("open Fleet at phone width", chromedp.Navigate(a.url+"/#fleet=example%2Fapp"))
-	b.text("#v-fleet", "app-1")
+	b.run("open a legacy link at phone width", chromedp.Navigate(a.url+"/#fleet=example%2Fapp"))
+	b.text("#v-now", "app-1")
 	var fits bool
-	b.run("measure the dashboard", chromedp.Evaluate(`document.documentElement.scrollWidth<=innerWidth && document.querySelector('#v-fleet').scrollWidth<=innerWidth && !document.querySelector('#v-fleet').innerText.includes('billing-1')`, &fits))
+	b.run("measure the dashboard", chromedp.Evaluate(`document.documentElement.scrollWidth<=innerWidth && document.querySelector('#v-now').scrollWidth<=innerWidth && !document.querySelector('#v-now').innerText.includes('billing-1')`, &fits))
 	if !fits {
-		t.Fatal("fleet exceeds phone width or ignores the requested repo")
+		t.Fatal("overview exceeds phone width or ignores the requested repo")
 	}
 	b.clean()
 }
@@ -256,4 +257,36 @@ func TestTheFlyoutInABrowser(t *testing.T) {
 	if posts := strings.Join(a.world.Posts(), " "); strings.Count(posts, "/cancel") != 1 {
 		t.Errorf("one stop was confirmed, GitHub got: %s", posts)
 	}
+}
+
+func TestRemoteDiscoveryInBrowser(t *testing.T) {
+	a := start(t)
+	name := "timon-api-linux-0123456789"
+	remote, err := a.world.AddRunner("example/remote", name)
+	a.must(err)
+	a.must(os.Remove(filepath.Join(remote.Dir, ".runner")))
+	a.world.SetRunnerLabels(name, "self-hosted", "linux", "timon-api-linux")
+	run := a.world.Push("example/remote", "main", "CI tests")
+	a.must(a.world.Start(run.Jobs[0].ID, name, "Running tests"))
+	b := openBrowser(t, 1440, 960)
+	b.run("open runners", chromedp.Navigate(a.url+"/#runners"))
+	b.click(".discovery summary")
+	b.run("watch remote", chromedp.SendKeys("#watchForm input", "example/remote", chromedp.ByQuery))
+	b.click("#watchForm button")
+	b.text("#runnerCards", name)
+	b.click(hook("nav-now"))
+	b.text("#overview", "In-box runners")
+	b.text("#overview", "Box · api")
+	b.text("#overview", "CI tests")
+	if dir := os.Getenv("RUNWATCH_SHOTS"); dir != "" {
+		var shot []byte
+		b.run("capture overview", chromedp.CaptureScreenshot(&shot))
+		a.must(os.WriteFile(filepath.Join(dir, "overview.png"), shot, 0600))
+	}
+	b.click("[data-runner='" + name + "'] .who")
+	b.text(".inspect", "Box label api")
+	b.click(".inspect [data-open]")
+	b.text(hook("job-status"), "in progress")
+	b.gone(hook("drawer-stop"))
+	b.clean()
 }

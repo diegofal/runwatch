@@ -73,6 +73,7 @@ func Read(dir string) (domain.Runner, error) {
 		return r, fmt.Errorf("read .runner: %w", err)
 	}
 	var cfg struct {
+		AgentID   int64  `json:"agentId"`
 		AgentName string `json:"agentName"`
 		GitHubURL string `json:"gitHubUrl"`
 	}
@@ -80,6 +81,7 @@ func Read(dir string) (domain.Runner, error) {
 	if err := json.Unmarshal(bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf")), &cfg); err != nil {
 		return r, fmt.Errorf("parse .runner: %w", err)
 	}
+	r.ID = cfg.AgentID
 	if cfg.AgentName != "" {
 		r.Name = cfg.AgentName
 	}

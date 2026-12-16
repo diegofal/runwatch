@@ -132,6 +132,7 @@ type apiJob struct {
 	CreatedAt   time.Time  `json:"created_at"`
 	StartedAt   *time.Time `json:"started_at"`
 	CompletedAt *time.Time `json:"completed_at"`
+	RunnerID    int64      `json:"runner_id"`
 	RunnerName  string     `json:"runner_name"`
 	Labels      []string   `json:"labels"`
 	RunAttempt  int        `json:"run_attempt"`
@@ -172,7 +173,7 @@ func toJob(repo string, run domain.Run, j apiJob) domain.Job {
 	job := domain.Job{
 		ID: j.ID, RunID: run.ID, Repo: repo, Name: j.Name, Status: j.Status, Conclusion: j.Conclusion,
 		QueuedAt: j.CreatedAt, StartedAt: at(j.StartedAt), FinishedAt: at(j.CompletedAt),
-		Runner: j.RunnerName, Labels: j.Labels, Attempt: j.RunAttempt, URL: j.HTMLURL,
+		RunnerID: j.RunnerID, Runner: j.RunnerName, Labels: j.Labels, Attempt: j.RunAttempt, URL: j.HTMLURL,
 		Branch: run.Branch, SHA: run.SHA, Event: run.Event, Actor: run.Actor, Workflow: run.Workflow, Title: run.Title,
 	}
 	for _, s := range j.Steps {
@@ -191,16 +192,17 @@ func at(t *time.Time) time.Time {
 	return *t
 }
 
-// RunnerLabels lists the labels of each self-hosted runner registered to a
-// repo, by runner name. GitHub only answers this for an account that
-// administers the repo.
-func (c *Client) RunnerLabels(ctx context.Context, repo string) (map[string][]string, error) {
-	out := map[string][]string{}
+// Registrations lists self-hosted runners visible to the repository.
+func (c *Client) Registrations(ctx context.Context, repo string) (map[string]domain.Runner, error) {
+	out := map[string]domain.Runner{}
 	for page := 1; page <= maxPages; page++ {
 		var body struct {
 			Runners []struct {
-				Name   string `json:"name"`
-				Labels []struct {
+				ID         int64
+				OS, Status string
+				Busy       bool
+				Name       string `json:"name"`
+				Labels     []struct {
 					Name string `json:"name"`
 				} `json:"labels"`
 			} `json:"runners"`
@@ -214,7 +216,14 @@ func (c *Client) RunnerLabels(ctx context.Context, repo string) (map[string][]st
 			for _, l := range r.Labels {
 				labels = append(labels, l.Name)
 			}
-			out[r.Name] = labels
+			state := domain.ServiceUnknown
+			switch r.Status {
+			case "online":
+				state = domain.ServiceRunning
+			case "offline":
+				state = domain.ServiceStopped
+			}
+			out[r.Name] = domain.Runner{ID: r.ID, Name: r.Name, Repo: repo, Labels: labels, OS: r.OS, Remote: true, Busy: r.Busy && state == domain.ServiceRunning, State: state}
 		}
 		if len(body.Runners) < perPage {
 			break

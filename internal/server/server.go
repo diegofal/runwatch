@@ -29,6 +29,7 @@ import (
 
 // Core is what the server needs from the core.
 type Core interface {
+	WatchRepo(repo string, on bool) error
 	Snapshot() domain.Snapshot
 	Subscribe() (<-chan struct{}, func())
 	JobLog(ctx context.Context, repo string, jobID int64, from int) (core.LogChunk, error)
@@ -55,14 +56,16 @@ type server struct {
 // open shows the dashboard at a fragment in the user's browser; nil when
 // there is no tray to do it.
 func New(c Core, version string, static fs.FS, open func(link string) error) http.Handler {
-	return NewFleet(c, version, static, open, nil)
-}
-
-// NewFleet adds read-only machine snapshots without expanding the action API.
-func NewFleet(c Core, version string, static fs.FS, open func(link string) error, peers map[string]int) http.Handler {
 	s := &server{core: c, version: version, open: open}
 	mux := http.NewServeMux()
-	s.mountFleet(mux, peers)
+	mux.HandleFunc("POST /api/watch", func(w http.ResponseWriter, r *http.Request) {
+		s.action(w, r, func(_ context.Context, b actionBody) (any, error) {
+			if b.Action != "add" && b.Action != "remove" {
+				return nil, core.ErrNotAllowed
+			}
+			return map[string]bool{"ok": true}, s.core.WatchRepo(b.Repo, b.Action == "add")
+		})
+	})
 	mux.HandleFunc("GET /api/state", s.state)
 	mux.HandleFunc("GET /api/events", s.events)
 	mux.HandleFunc("GET /api/log", s.log)

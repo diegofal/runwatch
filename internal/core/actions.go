@@ -20,6 +20,10 @@ func (w *Watcher) CancelRun(ctx context.Context, repo string, runID int64) (int,
 	branch := ""
 	for _, j := range w.snap.Active {
 		if j.Repo == repo && j.RunID == runID {
+			if j.Remote {
+				open = 0
+				break
+			}
 			open++
 			branch = j.Branch
 		}
@@ -39,7 +43,7 @@ func (w *Watcher) CancelRun(ctx context.Context, repo string, runID int64) (int,
 // RerunJob queues a finished job again.
 func (w *Watcher) RerunJob(ctx context.Context, repo string, jobID int64) error {
 	job, ok := w.findJob(repo, jobID)
-	if !ok || job.Status != domain.StatusCompleted {
+	if !ok || job.Remote || job.Status != domain.StatusCompleted {
 		return fmt.Errorf("%w: job %d of %s is not a finished job Runwatch has seen", ErrNotAllowed, jobID, repo)
 	}
 	if err := w.o.GitHub.RerunJob(ctx, repo, jobID); err != nil {
@@ -55,8 +59,10 @@ func (w *Watcher) RerunFailed(ctx context.Context, repo string, runID int64) err
 	known := false
 	for _, j := range w.o.History.Jobs() {
 		if j.Repo == repo && j.RunID == runID {
+			if j.Remote {
+				return fmt.Errorf("%w: remote run", ErrNotAllowed)
+			}
 			known = true
-			break
 		}
 	}
 	if !known {
