@@ -1,12 +1,22 @@
-# Runwatch
+# runwatch
 
-A Windows tray app that watches the GitHub Actions self-hosted runners installed on your PC.
+See why a GitHub Actions build is waiting on your Windows PC. One local dashboard shows the queue, busy self-hosted runners and live job logs.
 
-It answers the questions you otherwise open five GitHub tabs for: which runners are busy, what is waiting and
-for how long, what failed, and what a job is printing right now. From the same place you can stop a run and
-re-run jobs.
+**Go · Windows tray and local web dashboard**
 
-![The dashboard's Now tab on the demo data](docs/img/dashboard-now.png)
+[Download](https://github.com/diegofal/runwatch/releases/latest) · [Install](#install) · [First run](#try-it-in-one-minute-no-runners-needed) · [Your data](#security-and-privacy) · [Known limits](#limits) · [How it works](docs/ARCHITECTURE.md)
+
+## In practice
+
+A pull request is waiting for a check. Open **Now** to see which jobs have the runners, then open a job to read its current step and output. If a job has failed, you can inspect it and rerun it from the same dashboard.
+
+![Now tab with the runner timeline, active jobs and queue on demo data](docs/img/dashboard-now.png)
+
+## Start here
+
+[Download the Windows zip](https://github.com/diegofal/runwatch/releases/latest), extract it and run `runwatch.exe --demo` from that folder. The [demo](#try-it-in-one-minute-no-runners-needed) uses simulated jobs and needs no GitHub login. For your own runners, check the [requirements](#requirements) first.
+
+### What the tray tells you
 
 - **Tray icon**: blue while jobs run, amber once something has waited more than 15 minutes, a red dot when a
   job failed in the last hour.
@@ -171,3 +181,7 @@ task demo    # the tray app on the demo data
 
 All tests run against a pretend GitHub and pretend runner folders (`internal/fakegh`); none of them touches
 a real repository, runner or token. See [docs/TESTING.md](docs/TESTING.md).
+
+---
+
+Built by [Diego Falciola](https://diegofalciola.com/) · [More projects](https://diegofalciola.com/#tools) · [Release notes](CHANGELOG.md)
