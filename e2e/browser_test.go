@@ -209,6 +209,14 @@ func TestOverviewPhone(t *testing.T) {
 	if !fits {
 		t.Fatal("overview exceeds phone width or ignores the requested repo")
 	}
+	// The repository filter stays reachable on the other views, where the sidebar list is hidden.
+	b.click(hook("nav-queue"))
+	b.run("Queue is shown", chromedp.WaitVisible("#v-queue", chromedp.ByQuery))
+	var reachable bool
+	b.run("find the repository selector on Queue", chromedp.Evaluate(`(()=>{const s=document.querySelector('#repoScope');return !!s && s.offsetParent!==null && s.value==='example/app' && document.documentElement.scrollWidth<=innerWidth})()`, &reachable))
+	if !reachable {
+		t.Fatal("no repository selector on Queue at phone width")
+	}
 	b.clean()
 }
 
@@ -288,5 +296,31 @@ func TestRemoteDiscoveryInBrowser(t *testing.T) {
 	b.click(".inspect [data-open]")
 	b.text(hook("job-status"), "in progress")
 	b.gone(hook("drawer-stop"))
+	b.clean()
+}
+
+// A run with a job on a watched runner cannot be stopped from here, so the
+// flyout does not offer Stop on its local job either.
+func TestTheFlyoutHidesStopForAMixedRun(t *testing.T) {
+	a := start(t)
+	name := "timon-api-linux-0123456789"
+	remote, err := a.world.AddRunner("example/app", name)
+	a.must(err)
+	a.must(os.Remove(filepath.Join(remote.Dir, ".runner")))
+	a.world.SetRunnerLabels(name, "self-hosted", "linux", "timon-api-linux")
+	run := a.world.Push("example/app", "main", "unit", "box tests")
+	a.must(a.world.Start(run.Jobs[0].ID, "app-1"))
+	a.must(a.world.Start(run.Jobs[1].ID, name))
+	b := openBrowser(t, 1440, 960)
+	b.run("open runners", chromedp.Navigate(a.url+"/#runners"))
+	b.click(".discovery summary")
+	b.run("watch the repository", chromedp.SendKeys("#watchForm input", "example/app", chromedp.ByQuery))
+	b.click("#watchForm button")
+	b.text("#runnerCards", name)
+	b.run("open the flyout", chromedp.Navigate(a.url+"/flyout.html"))
+	jobRow := fmt.Sprintf(`[data-testid="fly-job"][data-job="%d"]`, run.Jobs[0].ID)
+	b.text(jobRow, "unit")
+	b.run("the terminal button stays", chromedp.Poll(fmt.Sprintf(`document.querySelector(%q) !== null`, jobRow+` [data-a="term"]`), nil, chromedp.WithPollingInterval(100*time.Millisecond)))
+	b.gone(jobRow + " " + hook("fly-stop"))
 	b.clean()
 }

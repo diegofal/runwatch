@@ -353,13 +353,6 @@ func (w *Watcher) rebuildLocked() {
 	}
 
 	active, problems := w.activeLocked(usual)
-	runners := w.shownRunnersLocked(active)
-	for _, r := range runners {
-		if r.Problem != "" {
-			problems = append(problems, domain.Problem{Source: "runner " + r.Name, Text: r.Problem, Since: now})
-		}
-	}
-
 	recent := history
 	if len(recent) > recentShown {
 		recent = recent[:recentShown]
@@ -367,6 +360,12 @@ func (w *Watcher) rebuildLocked() {
 	recent = append([]domain.Job{}, recent...)
 	for i := range recent {
 		usual(&recent[i])
+	}
+	runners := w.shownRunnersLocked(active, recent, now)
+	for _, r := range runners {
+		if r.Problem != "" {
+			problems = append(problems, domain.Problem{Source: "runner " + r.Name, Text: r.Problem, Since: now})
+		}
 	}
 
 	// A problem keeps the time it first appeared.
@@ -398,7 +397,7 @@ func (w *Watcher) rebuildLocked() {
 
 // shownRunnersLocked is the runners as the Snapshot shows them: each with
 // what its processes use and the GitHub job it is running.
-func (w *Watcher) shownRunnersLocked(active []domain.Job) []domain.Runner {
+func (w *Watcher) shownRunnersLocked(active, recent []domain.Job, now time.Time) []domain.Runner {
 	runners := append([]domain.Runner(nil), w.runners...)
 	for i := range runners {
 		r := &runners[i]
@@ -414,7 +413,7 @@ func (w *Watcher) shownRunnersLocked(active []domain.Job) []domain.Runner {
 			}
 		}
 	}
-	runners = append(runners, w.remoteLocked(active)...)
+	runners = append(runners, w.remoteLocked(active, recent, now)...)
 	return runners
 }
 

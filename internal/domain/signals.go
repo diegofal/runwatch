@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // Diagnose adds only actionable local signals. Remote runners have no local telemetry.
 func Diagnose(s *Snapshot) {
@@ -34,7 +37,7 @@ func Diagnose(s *Snapshot) {
 	}
 }
 func (row *Runner) diagnose(s Snapshot, j Job, last time.Time) {
-	if row.Busy && len(s.Problems) == 0 && !row.LastActivity.IsZero() && s.At.Sub(last) >= 5*time.Minute && j.Ran(s.At) >= max(10*time.Minute, 2*time.Duration(j.UsualSec)*time.Second) {
+	if row.Busy && !row.blind(s.Problems) && !row.LastActivity.IsZero() && s.At.Sub(last) >= 5*time.Minute && j.Ran(s.At) >= max(10*time.Minute, 2*time.Duration(j.UsualSec)*time.Second) {
 		switch {
 		case row.Usage == nil || s.Usage == nil || s.At.Sub(s.Usage.At) > 15*time.Second:
 			row.Signal = "Quiet job"
@@ -44,6 +47,18 @@ func (row *Runner) diagnose(s Snapshot, j Job, last time.Time) {
 			row.Advice = "Low CPU and no log or step change for five minutes. Check the test process and cleanup before retrying."
 		}
 	}
+}
+
+// blind reports a failed read in what a signal on this runner uses: this PC, or the
+// jobs of the runner's own repository. A watched repository's trouble, or a runner
+// list that cannot be read, hides nothing a local signal needs.
+func (row *Runner) blind(problems []Problem) bool {
+	for _, p := range problems {
+		if !p.Inventory && (p.Repo == "" || strings.EqualFold(p.Repo, row.Repo)) {
+			return true
+		}
+	}
+	return false
 }
 
 func maxTime(a, b time.Time) time.Time {

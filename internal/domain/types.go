@@ -152,6 +152,10 @@ type Problem struct {
 	Source string    `json:"source"` // e.g. "github example/app", "runner app-1"
 	Text   string    `json:"text"`
 	Since  time.Time `json:"since"`
+	// Repo is the repository whose read failed, empty for this PC. Inventory marks a
+	// failed runner list, which no local signal reads.
+	Repo      string `json:"-"`
+	Inventory bool   `json:"-"`
 }
 
 // Event is one line of "what happened".

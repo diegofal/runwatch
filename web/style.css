@@ -336,7 +336,7 @@ section.view{padding:16px 22px 40px}
 .overview-head,.location{justify-content:space-between}
 .overview-head{margin-bottom:16px}
 .overview-head h2{margin:0}
-.scopes select,.discovery input:not([type=checkbox]){color:var(--ink);background:var(--panel);border:1px solid var(--line);padding:8px;border-radius:8px;font:12px var(--body);min-width:0}
+.scopes select,nav select,.discovery input:not([type=checkbox]){color:var(--ink);background:var(--panel);border:1px solid var(--line);padding:8px;border-radius:8px;font:12px var(--body);min-width:0}
 #repoScope{display:none}
 .location,.lane .who{font:600 13px var(--body);background:transparent;border:0;color:var(--ink);cursor:pointer;text-align:left}
 .location{background:#1a2027;width:100%;padding:10px 14px}
@@ -367,7 +367,7 @@ section.view{padding:16px 22px 40px}
  nav .repoF{display:none}
  nav a{gap:7px;font-size:13px;border:0;border-bottom:2px solid transparent;padding:12px 6px;letter-spacing:.04em}
  nav a.on{border-color:var(--run);background:none}
- #repoScope{display:block;max-width:190px}
+ #repoScope{display:block;max-width:190px;align-self:center;margin-left:auto;padding:6px 4px;font-size:11px}
  .top{display:block}
  .brand{padding:9px;width:auto;flex-direction:row;gap:12px;align-items:center;border:0}
  .brand h1{font-size:19px}
