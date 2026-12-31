@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
@@ -89,7 +90,11 @@ func remoteJob(j domain.Job, inventory map[string]domain.Runner) bool {
 	return false
 }
 
-func (w *Watcher) remoteLocked(active []domain.Job) []domain.Runner {
+// laneWindow is how far back a finished job keeps its runner on the timeline: the
+// longest range Overview offers.
+const laneWindow = 90 * time.Minute
+
+func (w *Watcher) remoteLocked(active, recent []domain.Job, now time.Time) []domain.Runner {
 	var out []domain.Runner
 	for repo, rs := range w.repos {
 		if !w.watching(repo) {
@@ -110,21 +115,45 @@ func (w *Watcher) remoteLocked(active []domain.Job) []domain.Runner {
 			if !j.Remote || j.Repo != repo || !j.Started() {
 				continue
 			}
-			r := rows[j.Runner]
+			key, r := j.Runner, rows[j.Runner]
 			if r.ID != 0 && j.RunnerID != 0 && r.ID != j.RunnerID {
-				continue
+				// A new registration took the name while the old one still runs its job:
+				// the job keeps a row of its own, by registration.
+				key, r = fmt.Sprintf("%s\x00%d", j.Runner, j.RunnerID), domain.Runner{}
 			}
 			if r.Name == "" {
 				r = domain.Runner{Remote: true, Name: j.Runner, Repo: repo, ID: j.RunnerID, Box: placement(j.Runner, j.Labels)}
 			}
 			r.JobID, r.JobName, r.JobStarted = j.ID, j.Name, j.StartedAt
 			r.Busy, r.State, r.Stale = true, domain.ServiceRunning, rs.problem != nil
-			rows[j.Runner] = r
+			rows[key] = r
 		}
+		pastRows(rows, recent, repo, now)
 		for _, r := range rows {
 			out = append(out, r)
 		}
 	}
-	slices.SortFunc(out, func(a, b domain.Runner) int { return strings.Compare(a.Repo+"/"+a.Name, b.Repo+"/"+b.Name) })
+	slices.SortFunc(out, func(a, b domain.Runner) int {
+		return cmp.Or(strings.Compare(a.Repo+"/"+a.Name, b.Repo+"/"+b.Name), cmp.Compare(a.ID, b.ID))
+	})
 	return out
+}
+
+// pastRows adds a row for each finished remote job whose runner is no longer listed. A
+// one-job runner unregisters when it finishes: its jobs keep a row for as long as the
+// timeline can show them, outside current capacity.
+func pastRows(rows map[string]domain.Runner, recent []domain.Job, repo string, now time.Time) {
+	for _, j := range recent {
+		if !j.Remote || !strings.EqualFold(j.Repo, repo) || j.Runner == "" || now.Sub(j.FinishedAt) > laneWindow {
+			continue
+		}
+		shown := false
+		for _, r := range rows {
+			shown = shown || domain.Matches(r, j)
+		}
+		if !shown {
+			rows[fmt.Sprintf("%s\x00%d", j.Runner, j.RunnerID)] = domain.Runner{Remote: true, Stale: true, Name: j.Runner, Repo: repo, ID: j.RunnerID,
+				Box: placement(j.Runner, j.Labels), State: domain.ServiceStopped}
+		}
+	}
 }

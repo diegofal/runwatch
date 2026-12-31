@@ -55,6 +55,9 @@ The completed run list keeps those jobs in history.
 
 **Decisions.** Only local runners have service controls and live logs. Stale registrations
 are excluded from current capacity. Warnings leave interventions to the operator.
+A finished one-job runner keeps its timeline row for 90 minutes, outside capacity. A quiet-job
+warning needs log output that was actually read, and only a failed read of this PC or of the
+runner's own repository holds it back.
 
 **Breaking.** The peer endpoints have been retired. Add repositories in GitHub discovery.
 Legacy Fleet links open Overview.

@@ -37,7 +37,8 @@ func (w *Watcher) followLocked(r *domain.Runner) {
 	if cur := w.live[r.Name]; cur != nil && cur.started.Equal(r.JobStarted) {
 		return
 	}
-	w.live[r.Name] = &liveLog{activity: w.o.Now(), started: r.JobStarted, tail: w.o.NewTail(r.Dir, r.PlanID, r.JobStarted)}
+	// activity stays zero until output is read: starting to follow is no observation.
+	w.live[r.Name] = &liveLog{started: r.JobStarted, tail: w.o.NewTail(r.Dir, r.PlanID, r.JobStarted)}
 }
 
 // pollTails reads what the busy runners have written since the last call.

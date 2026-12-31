@@ -107,10 +107,10 @@ func (w *Watcher) refreshLabels(ctx context.Context, repo string, rs *repoState)
 		rs.labelsNext = now.Add(labelsRetry)
 		if w.watching(repo) {
 			rs.labelsNext = now.Add(time.Minute)
-			rs.labelsProblem = &domain.Problem{Source: "github " + repo, Since: now, Text: "Runner inventory unavailable. Idle runners unknown. Showing assignments from jobs. " + err.Error()}
+			rs.labelsProblem = &domain.Problem{Source: "github " + repo, Repo: repo, Inventory: true, Since: now, Text: "Runner inventory unavailable. Idle runners unknown. Showing assignments from jobs. " + err.Error()}
 			return
 		}
-		rs.labelsProblem = &domain.Problem{Source: "github " + repo + " runner labels", Since: now,
+		rs.labelsProblem = &domain.Problem{Source: "github " + repo + " runner labels", Repo: repo, Inventory: true, Since: now,
 			Text: "Could not read the runners' labels (it needs an account that administers the repo): " + err.Error() +
 				". Until it can, a waiting job is counted only if it asks for the self-hosted label; jobs asking only for a custom label are not shown."}
 		return
@@ -118,6 +118,10 @@ func (w *Watcher) refreshLabels(ctx context.Context, repo string, rs *repoState)
 	labels := map[string][]string{}
 	for name, r := range inventory {
 		labels[name] = r.Labels
+	}
+	if w.watching(repo) && (rs.inventory == nil || rs.labelsProblem != nil) {
+		// Runs reconciled without the inventory may hold jobs it could not place: read them again.
+		rs.completed = nil
 	}
 	rs.inventory = inventory
 	rs.labels, rs.labelsNext, rs.labelsProblem = labels, now.Add(labelsEvery), nil
@@ -160,7 +164,7 @@ func (w *Watcher) pollRepo(ctx context.Context, repo string) {
 		// Nothing could be listed: keep everything as it was, beside the problem.
 		w.o.Logf("github %s: %v", repo, err)
 		w.mu.Lock()
-		rs.problem = &domain.Problem{Source: "github " + repo, Text: err.Error(), Since: w.o.Now()}
+		rs.problem = &domain.Problem{Source: "github " + repo, Repo: repo, Text: err.Error(), Since: w.o.Now()}
 		w.mu.Unlock()
 		return
 	}
@@ -191,7 +195,7 @@ func (w *Watcher) pollRepo(ctx context.Context, repo string) {
 	switch {
 	case jobsErr != nil:
 		w.o.Logf("github %s: %v", repo, jobsErr)
-		rs.problem = &domain.Problem{Source: "github " + repo, Text: jobsErr.Error(), Since: now}
+		rs.problem = &domain.Problem{Source: "github " + repo, Repo: repo, Text: jobsErr.Error(), Since: now}
 	case addErr != nil:
 		w.o.Logf("history: %v", addErr)
 		rs.problem = &domain.Problem{Source: "history", Text: addErr.Error(), Since: now}

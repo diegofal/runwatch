@@ -21,6 +21,14 @@ func TestFleetSignals(t *testing.T) {
 		}
 	}
 	check("Check progress")
+	// Trouble in another repository, or an unreadable runner list, hides nothing this signal reads.
+	s.Problems = []Problem{{Source: "github example/other", Repo: "example/other"}, {Source: "github example/app", Repo: "example/app", Inventory: true}}
+	check("Check progress")
+	s.Problems = []Problem{{Source: "github example/app", Repo: "example/app"}}
+	check("")
+	s.Problems = []Problem{{Source: "this PC"}}
+	check("")
+	s.Problems = nil
 	s.Runners[0].LastActivity = now
 	check("")
 	s.Runners[0].LastActivity = r.LastActivity

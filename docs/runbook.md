@@ -64,6 +64,32 @@ _Nothing pending._
   **Reversible?** How to undo it, or a plain statement that it cannot be undone.
 -->
 
+### 2026-12-31 — Publish the runner overview branch and delete three merged branches
+
+| | |
+| --- | --- |
+| **Target** | GitHub branches of this repository, and the watched list of the copy running on the operator's PC |
+| **Who** | The operator's assistant session, asked by the operator |
+| **Why** | Three commits from 2026-12-16 existed only in a local worktree while the build made from them was in daily use; three merged branches were left on GitHub |
+
+```bash
+git rebase origin/main                      # in the runner-fleet worktree; one conflict, in README.md
+git push -u origin runner-fleet
+gh pr create --base main --head runner-fleet
+git branch -D diegofal/ledger-rows-20261202-140519-edef8b
+git push origin --delete diegofal/ledger-rows-20261202-140519-edef8b zero-accept-0.95.48 tray-menu-order
+curl -X POST http://127.0.0.1:7878/api/watch -H "X-Runwatch: 1" -d '{"action":"add","repo":"<owner>/<repository>"}'
+```
+
+**Outcome.** The branch is on GitHub as pull request 7. The first review round found seven bugs, fixed
+in the same pull request. The three deleted branches were pull request 6 (merged, same head), pull
+request 5 (merged, same head) and pull request 1 (closed; its one commit reached main through pull
+request 4). The running copy then listed a second repository's box runner on its job.
+
+**Reversible?** The deleted branches can be recreated from `f00e22a`, `916218d` and `37d88e9`, which
+GitHub keeps under each pull request. The watched repository is removed with the same request and
+`"action":"remove"`. The pushed branch can be deleted until it merges.
+
 ### 2026-11-11 — Release v0.1.1 (written afterwards, from GitHub)
 
 | | |

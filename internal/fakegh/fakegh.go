@@ -69,6 +69,7 @@ type Runner struct {
 	Labels []string
 	log    string
 	job    *Job
+	gone   bool // unregistered: no longer in the runner list
 }
 
 // World is the fake GitHub and its runners.
@@ -129,6 +130,15 @@ func (w *World) AddRunner(repo, name string) (*Runner, error) {
 	}
 	w.runners = append(w.runners, r)
 	return r, nil
+}
+
+// Unregister removes a runner from GitHub's list, as a one-job runner does when it exits.
+func (w *World) Unregister(name string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if r := w.runner(name); r != nil {
+		r.gone = true
+	}
 }
 
 // Push creates a run on branch with one queued job per name, created at
@@ -484,7 +494,7 @@ func (w *World) listRunners(rw http.ResponseWriter, r *http.Request) {
 	w.mu.Lock()
 	runners := []map[string]any{}
 	for i, x := range w.runners {
-		if x.Repo != repoOf(r) {
+		if x.Repo != repoOf(r) || x.gone {
 			continue
 		}
 		labels := []map[string]any{}

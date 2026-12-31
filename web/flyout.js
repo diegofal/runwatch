@@ -42,6 +42,8 @@
     const st = S(), key = RW.jobKey(j), runKey = j.repo + '#' + j.runId;
     const el = RW.ran(j), usual = n(j.usualSec), over = usual > 0 && el > usual, p = RW.stepPos(j);
     const open = mini && mini.key === key;
+    // The backend refuses to stop a run that has a remote job, so Stop is not offered for its local jobs either.
+    const mixed = st.active.some(x => x.remote && x.repo === j.repo && x.runId === j.runId);
     let extra = '';
     if (!j.partial) {
       const kRun = 'run:' + runKey;
@@ -63,7 +65,7 @@
       <div class="l1"><span class="rn">${esc(j.runner)}</span><span class="nm">${esc(j.name)}</span><span class="el ${over ? 'over' : ''}">${F(el)}</span></div>
       <div class="l2"><span class="br">${esc(j.branch || (j.partial ? 'not on GitHub yet' : ''))}</span><span class="stp">${p.n ? `· ${p.k}/${p.n} ${esc(p.name)}` : ''}</span><span class="us">${usual > 0 ? 'usual ' + FS(usual) : 'usual —'}</span></div>
       <div class="bar ${over ? 'over' : ''}"><i style="width:${usual > 0 ? Math.min(100, el / usual * 100).toFixed(1) : 0}%"></i></div>
-      ${j.partial || j.remote ? '' : `<div class="acts"><button class="btn" data-a="term" data-id="${esc(key)}">${open ? '▾' : '▸'} terminal</button><button class="btn stop" data-a="stop" data-testid="fly-stop" data-repo="${esc(j.repo)}" data-id="${esc(j.runId)}" ${RW.pending('run:' + runKey) ? 'disabled' : ''}>■ stop</button></div>`}
+      ${j.partial || j.remote ? '' : `<div class="acts"><button class="btn" data-a="term" data-id="${esc(key)}">${open ? '▾' : '▸'} terminal</button>${mixed ? '' : `<button class="btn stop" data-a="stop" data-testid="fly-stop" data-repo="${esc(j.repo)}" data-id="${esc(j.runId)}" ${RW.pending('run:' + runKey) ? 'disabled' : ''}>■ stop</button>`}</div>`}
       ${extra}</div>`;
   }
 
